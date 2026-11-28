@@ -5613,10 +5613,7 @@ function drMoveStroke(e){
   });
   if(st.gest)drGestPreview(st);
   /* 2026.11.28 I3b: punctele prezise se arată doar pe ecran, puțin înaintea vârfului; nu intră niciodată în linie */
-  st.pred=null;
-  if(DR.lowlat&&e.getPredictedEvents&&!st.gest&&!st.direct&&!st.erase&&DBRUSH[st.tool]&&st.tool!=='tone'&&(DR.stab==='rope'?DR.rope===0:DR.smooth<=.15)){
-    var pe=e.getPredictedEvents();if(pe&&pe.length)st.pred=pe.slice(0,3).map(function(q){return drToDoc(q);});
-  }
+  if(e.type!=='pointerrawupdate')drPredSet(st,e);
   drDirty();
 }
 /* 2026.11.28 bug 7: istoricul de anulare are o limită legată de memoria tabletei (înainte fix ~360 MB, oricât de mică era tableta) */
@@ -5951,6 +5948,14 @@ function drRlOverlay(x){
   x.stroke();x.setLineDash([]);
   drRlHandles().forEach(function(h){var q=drV2S(h.p);x.beginPath();x.arc(q[0],q[1],h.k==='c'?11:9,0,7);x.fillStyle='#fff';x.fill();x.lineWidth=2.5;x.strokeStyle='#c2410c';x.stroke();});
   x.restore();
+}
+/* punctele prezise vin doar cu pointermove (pointerrawupdate nu le are); cu „latență mică” mișcarea o desenează rawupdate,
+   iar pointermove care vine după el doar actualizează predicția (înainte era sărit cu totul, deci predicția nu apărea niciodată) */
+function drPredSet(st,e){
+  st.pred=null;
+  if(DR.lowlat&&e.getPredictedEvents&&!st.gest&&!st.direct&&!st.erase&&DBRUSH[st.tool]&&st.tool!=='tone'&&(DR.stab==='rope'?DR.rope===0:DR.smooth<=.15)){
+    var pe=e.getPredictedEvents();if(pe&&pe.length)st.pred=pe.slice(0,3).map(function(q){return drToDoc(q);});
+  }
 }
 function drPredOverlay(x){
   var st=DR.stroke;if(!st||!st.pred||!st.pred.length||st.raw==null)return;
@@ -8205,7 +8210,7 @@ function drBuildTop(){
   cv.addEventListener('pointerdown',drDown);
   /* 2026.11.28 I3a: cu latență mică, punctele vin din „pointerrawupdate” (imediat, nu la următorul cadru); pointermove rămâne rezervă */
   if(DR.lowlat&&'onpointerrawupdate' in window)cv.addEventListener('pointerrawupdate',function(e){DR._rawPid=e.pointerId;DR._rawT=e.timeStamp;drMove(e);});
-  cv.addEventListener('pointermove',function(e){if(DR._rawPid===e.pointerId&&e.timeStamp-DR._rawT<120)return;drMove(e);});cv.addEventListener('pointerup',drUp);cv.addEventListener('pointercancel',drUp);
+  cv.addEventListener('pointermove',function(e){if(DR._rawPid===e.pointerId&&e.timeStamp-DR._rawT<120){var st=DR.stroke;if(st&&st.pid===e.pointerId&&!st.qsDone){drPredSet(st,e);drDirty();}return;}drMove(e);});cv.addEventListener('pointerup',drUp);cv.addEventListener('pointercancel',drUp);
   cv.addEventListener('contextmenu',function(e){e.preventDefault();});
   cv.addEventListener('wheel',function(e){
     e.preventDefault();if(!DR.ready)return;
