@@ -4494,7 +4494,16 @@ function drC(){return DR.cfg[DR.tool]||DR.cfg.gpen;}
 function drMk(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 function drMsg(t){
   var m=$('#drMsg');m.textContent=t;m.hidden=!t;clearTimeout(DR.msgT);
-  if(t)DR.msgT=setTimeout(function(){m.hidden=true;},2800);
+  if(t){drMsgPlace();DR.msgT=setTimeout(function(){m.hidden=true;},2800);}
+}
+/* 2026.11.28: mesajul (și sfaturile 💡) stă sub etichetele de sus („Toată pagina ▾”, bara de moduri), nu sub ele unde nu se vede */
+function drMsgPlace(){
+  var m=$('#drMsg'),r=$('#trTop');if(!m)return;
+  var top=14,pr=m.offsetParent;
+  if(r&&pr&&[].some.call(r.children,function(c){return !c.hidden&&c.getBoundingClientRect().height>0;})){
+    var rr=r.getBoundingClientRect(),wr=pr.getBoundingClientRect();if(rr.height>0)top=Math.max(top,Math.round(rr.bottom-wr.top+8));
+  }
+  m.style.setProperty('top',top+'px','important');
 }
 function hex2rgb(h){var n=parseInt(h.replace('#',''),16);return [(n>>16)&255,(n>>8)&255,n&255];}
 function rgb2hex(r,g,b){return '#'+[r,g,b].map(function(n){n=Math.max(0,Math.min(255,Math.round(n)));return (n<16?'0':'')+n.toString(16);}).join('');}
