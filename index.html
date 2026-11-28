@@ -5594,7 +5594,11 @@ function drMoveStroke(e){
     var np=[st.sx+(raw[0]-st.sx)*k,st.sy+(raw[1]-st.sy)*k],npp=st.sp+(pr-st.sp)*Math.max(.35,k);
     /* 2026.11.28: „Linia ține pasul cu creionul”: netezirea scoate doar tremurul mic; linia nu rămâne niciodată mai mult de câțiva px
        în urma vârfului, deci la ridicare nu se mai adaugă nimic vizibil */
-    if(!st.rail&&DR.stabFollow!==false){var cap=(2+5*clamp(+DR.smooth||0,0,1))/(DR.v.s||1),gx=raw[0]-np[0],gy=raw[1]-np[1],gl=Math.hypot(gx,gy);if(gl>cap){np=[raw[0]-gx/gl*cap,raw[1]-gy/gl*cap];}}
+    if(!st.rail&&DR.stabFollow!==false){
+      /* 2026.11.28: lesa se scurtează când mâna merge repede (la viteză tremurul nu se vede): linia lentă e netezită, cea rapidă stă lipită de vârf */
+      var ft=ev.timeStamp||Date.now(),fd=st.flr?Math.hypot(raw[0]-st.flr[0],raw[1]-st.flr[1])*(DR.v.s||1):0,fv=st.flt?fd/Math.max(1,ft-st.flt):0;st.flr=raw;st.flt=ft;
+      st.fspd=st.fspd==null?fv:st.fspd+(fv-st.fspd)*.35;
+      var slow=clamp(1-(st.fspd-.08)/.45,0,1),cap=(1+(1+5*clamp(+DR.smooth||0,0,1))*slow)/(DR.v.s||1),gx=raw[0]-np[0],gy=raw[1]-np[1],gl=Math.hypot(gx,gy);if(gl>cap){np=[raw[0]-gx/gl*cap,raw[1]-gy/gl*cap];}}
     if(k<1&&Math.hypot(np[0]-st.sx,np[1]-st.sy)*(DR.v.s||1)<.25)return;
     drStrokeSeg(st,[st.sx,st.sy],st.sp,np,npp);st.sx=np[0];st.sy=np[1];st.sp=npp;
   });
