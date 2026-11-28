@@ -5408,7 +5408,7 @@ function drBegin(e){
     if(DR.fillLasso&&drFillLassoOK()){fst.las=[p];drDirty();return;}
     drFill(p,{grp:fg,lim:fst.lim});
     /* 2026.11.28 U4: ții creionul pe loc o jumătate de secundă, apoi tragi stânga-dreapta ca să schimbi pragul (vezi zona live) */
-    fst.lp=setTimeout(function(){if(DR.stroke!==fst||fst.moved>8)return;fst.thr={t0:DR.fillTol,x0:fst.cx||fst.sc[0],tol:DR.fillTol,last:0};drMsg(trL('Prag: ','Threshold: ')+DR.fillTol+trL(' — trage stânga / dreapta',' — drag left / right'));},500);
+    fst.lp=setTimeout(function(){if(DR.stroke!==fst||fst.moved>8)return;fst.thr={t0:DR.fillTol,x0:fst.cx||fst.sc[0],tol:DR.fillTol,last:0,base:drFillBase(fst)};drMsg(trL('Prag: ','Threshold: ')+DR.fillTol+trL(' — trage stânga / dreapta',' — drag left / right'));},500);
     return;
   }
   if(L.vec){
@@ -6087,7 +6087,7 @@ function drIsSketch(L){return !!(L&&(L.draft||L.sk||L.name==='Schiță'));}
 function drFlatAlpha(){
   var c=drMk(DR.w,DR.h),x=c.getContext('2d');
   /* 2026.11.28 bug 4: straturile de ciornă (schița) nu mai blochează găleata */
-  DR.layers.forEach(function(L){if(L.vis&&!L.clip&&!drIsSketch(L))x.drawImage(L.cv,0,0);});
+  DR.layers.forEach(function(L){if(L.vis&&!L.clip&&!drIsSketch(L))x.drawImage(DR._fb&&DR._fb.L===L?DR._fb.cv:L.cv,0,0);});
   return x.getImageData(0,0,DR.w,DR.h).data;
 }
 function drLimMask(){
@@ -6213,14 +6213,20 @@ function fwRun(J,tr){
     try{W.postMessage(J,tr);}catch(e){delete FW.cb[J.id];FW.fail=true;res(fwJob(J));}
   });
 }
+function drFillBase(st){
+  var L=DR.layers[DR.cur];if(!L)return null;var b=drMk(DR.w,DR.h),x=b.getContext('2d');x.drawImage(L.cv,0,0);
+  var u=DR.undo[DR.undo.length-1];if(u&&!u.st&&u.grp===st.grp&&u.id===L.id){x.clearRect(u.x,u.y,u.w,u.h);x.drawImage(u.b,u.x,u.y);}
+  return b;
+}
 function drFillThr(st,cx,fin){
   var T=st.thr;T.want=clamp(Math.round(T.t0+(cx-T.x0)*.6),0,200);
   function go(){
     if(T.busy||T.want===T.tol)return;
     T.busy=true;var tol=T.tol=T.want;DR.fillTol=tol;
+    /* 2026.11.28: întâi calculez umplerea nouă (pe stratul de dinainte de umplere), apoi înlocuiesc umplerea veche dintr-o dată —
+       înainte o scoteam întâi, iar cât se calcula cea nouă ecranul rămânea gol (pâlpâia) */
     DR.fillQ=(DR.fillQ||Promise.resolve()).then(function(){
-      if(DR.undo.length&&DR.undo[DR.undo.length-1].grp===st.grp)drUndo();
-      return drFillRun(st.p0,{grp:st.grp,lim:st.lim,quiet:true,force:true});
+      return drFillRun(st.p0,{grp:st.grp,lim:st.lim,quiet:true,force:true,base:T.base,swap:st.grp});
     }).catch(function(){}).then(function(){T.busy=false;drMsg(trL('Prag: ','Threshold: ')+tol);drSync();go();});
   }
   go();
@@ -6274,7 +6280,8 @@ function drFillRun(p,o){
   if(lim&&!lim[sy*w+sx]){if(!o.quiet)drMsg(DR.sel&&DR.sel.has?'Atinge în interiorul selecției.':'Atinge în interiorul panoului ales.');return false;}
   /* umplere continuă: zona e deja de culoarea asta → nu mai umplu încă o dată */
   if(o.quiet&&!o.force){var pc=L.ctx.getImageData(sx,sy,1,1).data,rg0=hex2rgb(DR.color);if(pc[3]>=Math.round(255*drC().op)-3&&Math.abs(pc[0]-rg0[0])+Math.abs(pc[1]-rg0[1])+Math.abs(pc[2]-rg0[2])<8)return false;}
-  var d=L.ctx.getImageData(0,0,w,h).data,fs=drFillSrc(L,d),src=fs.src,own=fs.own&&fs.own!==src?fs.own:null;
+  var d=(o.base?o.base.getContext('2d'):L.ctx).getImageData(0,0,w,h).data;DR._fb=o.base?{L:L,cv:o.base}:null;
+  var fs=drFillSrc(L,d);DR._fb=null;var src=fs.src,own=fs.own&&fs.own!==src?fs.own:null;
   var J={w:w,h:h,sx:sx,sy:sy,tol:DR.fillTol,gap:DR.fillGap|0,byCol:(DR.fillBy||'color')==='color',lim:lim?lim.slice():null,src:src,own:own,
     under:!!fs.under,exp:DR.fillExp|0,a0:o.a0,leak:!o.quiet&&!o.mask,mask:o.mask||null,bb:o.bb||null};
   var tr=[src.buffer];if(own)tr.push(own.buffer);if(J.lim)tr.push(J.lim.buffer);if(J.mask)tr.push(J.mask.buffer);
@@ -6282,8 +6289,9 @@ function drFillRun(p,o){
   setTimeout(function(){if(!done)drMsg(trL('Umplu…','Filling…'));},300);
   return fwRun(J,tr).then(function(res){
     done=true;
-    if(!res||res.err){if(res&&res.err)drMsg(trL('Umplerea n-a mers. Încearcă din nou.','The fill failed. Try again.'));else if(!o.quiet)drMsg(DR.fillGap?'Punctul e prea aproape de o linie.':'Nimic de umplut aici.');return false;}
+    if(!res||res.err){if(!res&&o.swap&&DR.undo.length&&DR.undo[DR.undo.length-1].grp===o.swap){drUndo();drDirty();}if(res&&res.err)drMsg(trL('Umplerea n-a mers. Încearcă din nou.','The fill failed. Try again.'));else if(!o.quiet)drMsg(DR.fillGap?'Punctul e prea aproape de o linie.':'Nimic de umplut aici.');return false;}
     if(DR.layers.indexOf(L)<0||drLocked(L))return false;
+    if(o.swap&&DR.undo.length&&DR.undo[DR.undo.length-1].grp===o.swap)drUndo();
     drFillPaint(L,res.mask,res.bb,lim,col,opA,mode);
     if(o.grp&&DR.undo.length)DR.undo[DR.undo.length-1].grp=o.grp;
     drAddRecent(col);
