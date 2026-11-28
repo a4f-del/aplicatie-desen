@@ -4968,7 +4968,7 @@ function drRender(){
   x.setTransform(dpr,0,0,dpr,0,0);
   drOverlay(x);
   drLiveOverlay(x);
-  drRlOverlay(x);qsEditOverlay(x);drEyeOverlay(x);drVecOverlay(x);
+  drRlOverlay(x);qsEditOverlay(x);drEyeOverlay(x);drVecOverlay(x);drFinishOverlay(x);
   if(DR.lowlat)drPredOverlay(x);
   drHoverOverlay(x);
   pcOverlay(x);
@@ -5864,19 +5864,36 @@ function drVecEraseEnd(st){
   var u=DR.undo[DR.undo.length-1];if(u){u.vb=vb;u.va=out.slice();}
   drSync();drDirty();
 }
-function drFinishLine(st){
+/* punctele bucății care se adaugă la ridicare (aceleași pentru desen și pentru previzualizare) */
+function drFinishPts(st){
   var rh=st.rh,S=[st.sx,st.sy],j=rh.length-1,bd=1e18,i;
   for(i=rh.length-1;i>=0;i--){var dd=(rh[i][0]-S[0])*(rh[i][0]-S[0])+(rh[i][1]-S[1])*(rh[i][1]-S[1]);if(dd<bd){bd=dd;j=i;}}
   var T=rh.slice(j);if(T.length<2)T=[[S[0],S[1],st.sp],[st.raw[0],st.raw[1],st.rawP||st.sp]];
   var cum=[0],tot=0;for(i=1;i<T.length;i++){tot+=Math.hypot(T[i][0]-T[i-1][0],T[i][1]-T[i-1][1]);cum.push(tot);}
-  if(tot*(DR.v.s||1)<.5)return;
-  var ox=S[0]-T[0][0],oy=S[1]-T[0][1],prev=S,pp=st.sp;
+  if(tot*(DR.v.s||1)<.5)return null;
+  var ox=S[0]-T[0][0],oy=S[1]-T[0][1],out=[[S[0],S[1],st.sp]],prev=S;
   for(i=1;i<T.length;i++){
     var u=cum[i]/tot,f=(1-u)*(1-u),q=[T[i][0]+ox*f,T[i][1]+oy*f],qp=Math.min(st.sp,T[i][2]!=null?T[i][2]:st.sp);
     if(Math.hypot(q[0]-prev[0],q[1]-prev[1])*(DR.v.s||1)<.3&&i<T.length-1)continue;
-    drStrokeSeg(st,prev,pp,q,qp);prev=q;pp=qp;
+    out.push([q[0],q[1],qp]);prev=q;
   }
-  st.sx=prev[0];st.sy=prev[1];st.sp=pp;
+  return out;
+}
+function drFinishLine(st){
+  var P=drFinishPts(st);if(!P)return;
+  for(var i=1;i<P.length;i++)drStrokeSeg(st,P[i-1],P[i-1][2],P[i],P[i][2]);
+  var l=P[P.length-1];st.sx=l[0];st.sy=l[1];st.sp=l[2];
+}
+/* 2026.11.28: cât desenezi cu netezire, se vede (transparent) bucata care se va adăuga la ridicarea creionului, ca să știi unde se termină linia */
+function drFinishOverlay(x){
+  var st=DR.stroke;if(!st||st.gest||st.rail||!st.raw||st.qsDone||st.direct||st.erase||!DBRUSH[st.tool])return;
+  var P=null;
+  if(DR.stab==='rope'){if(!(DR.rope>0&&DR.ropeEnd))return;P=[[st.sx,st.sy,st.sp],[st.raw[0],st.raw[1],st.sp]];}
+  else{if(!(DR.smooth>0)||!st.rh||DR.finish===false)return;P=drFinishPts(st);}
+  if(!P||P.length<2)return;
+  var keep=DR.tool;DR.tool=st.cfgTool||st.tool;var r=drRadius(st.tool,st.sp||.5)*(DR.v.s||1);DR.tool=keep;
+  x.save();x.lineCap='round';x.lineJoin='round';x.strokeStyle=DR.color;x.globalAlpha=.35;x.lineWidth=Math.max(1.5,r*2);
+  x.beginPath();P.forEach(function(p,i){var q=drV2S(p);if(i)x.lineTo(q[0],q[1]);else x.moveTo(q[0],q[1]);});x.stroke();x.restore();
 }
 function drRlHandles(){
   var r=DR.ruler;if(!DRL2[r]||DR.snapOff||(DRL2PRO[r]&&!trPro()))return [];
@@ -15274,7 +15291,7 @@ function frCacheBuild(st){
     }
     x.drawImage(FC.a,0,0);
     x.setTransform(dpr,0,0,dpr,0,0);
-    drOverlay(x);drLiveOverlay(x);drRlOverlay(x);qsEditOverlay(x);drEyeOverlay(x);drVecOverlay(x);if(DR.lowlat)drPredOverlay(x);drHoverOverlay(x);pcOverlay(x);prOverlay(x);foOverlay(x);rlOverlay(x);plOverlay(x);
+    drOverlay(x);drLiveOverlay(x);drRlOverlay(x);qsEditOverlay(x);drEyeOverlay(x);drVecOverlay(x);drFinishOverlay(x);if(DR.lowlat)drPredOverlay(x);drHoverOverlay(x);pcOverlay(x);prOverlay(x);foOverlay(x);rlOverlay(x);plOverlay(x);
     if(DR.kind==='page'&&drClipOn()){x.save();drViewTf(x,dpr);drPanelPath(x);x.lineWidth=3/v.s;x.strokeStyle='#f2c230';x.setLineDash([10/v.s,6/v.s]);x.stroke();x.restore();}
   };
 })();
