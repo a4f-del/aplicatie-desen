@@ -5441,7 +5441,7 @@ function drBegin(e){
   DR.stroke=st;
   if(tool==='bubble'&&!bubBegin(st,L)){drCancelStroke();return;}
   if(!st.gest){
-    if((DR.stabAfter>0||L.vec)&&!st.direct&&!st.gl&&DBRUSH[tool])st.rec=[];
+    if(((DR.stabAfter>0&&drStabOn())||L.vec)&&!st.direct&&!st.gl&&DBRUSH[tool])st.rec=[];
     if(L.vec){st.vec=true;st.vsym=JSON.parse(JSON.stringify(DR.sym));}
     drStrokeDab(st,p,st.sp);
     if(DR.longP&&(e.pointerType==='pen'||e.pointerType==='mouse')&&!DDIRECT[tool]){
@@ -5678,7 +5678,8 @@ function drEndStroke(){
      de închidere ieșea ca o linie dreaptă în plus. Linia se închide până la vârf doar pe riglă/perspectivă și la „Sfoară” cu opțiunea pornită. */
   if(!st.gest&&!st.rail&&st.raw&&st.rh&&DR.stab!=='rope'&&DR.smooth>0&&DR.finish!==false&&!st.qsDone&&(st.sx!==st.raw[0]||st.sy!==st.raw[1]))drFinishLine(st);
   if(!st.gest&&st.raw&&(st.sx!==st.raw[0]||st.sy!==st.raw[1])&&(st.rail||(DR.stab==='rope'&&DR.rope>0&&DR.ropeEnd)))drStrokeSeg(st,[st.sx,st.sy],st.sp,st.raw,Math.min(st.rawP||st.sp,st.sp));
-  if(st.rec&&st.rec.length>4&&!st.qsDone&&DR.stabAfter>0&&trPro())drAfterFix(st);
+  /* 2026.11.28: corectarea după ridicare merge doar cu stabilizatorul pornit: la netezire 0% linia rămâne exact cum ai tras-o (și nu se mai redesenează la ridicare) */
+  if(st.rec&&st.rec.length>4&&!st.qsDone&&DR.stabAfter>0&&drStabOn()&&trPro())drAfterFix(st);
   if(st.q&&st.q.length){var kT=DR.tool;DR.tool=st.cfgTool;drSharpFlush(st,true);DR.tool=kT;}
   if(st.gl)grFlush(st);
   if(st.wcol&&!st.direct){var kW=DR.tool;DR.tool=st.cfgTool;drWcolEdge(st);DR.tool=kW;}
@@ -5710,6 +5711,7 @@ function drEndStroke(){
 /* 2026.11.28 I2: „Linia ajunge până la vârf” la netezire. Nu trag o linie dreaptă spre vârf: urmez drumul real
    al creionului de la punctul cel mai apropiat de linia netezită, iar diferența dintre ele scade lin până la zero. */
 /* 2026.11.28 I4 (PRO): „Corectare după ridicare” — la final linia se mai netezește o dată (capetele rămân pe loc) și se redesenează */
+function drStabOn(){return DR.stab==='rope'?(+DR.rope||0)>0:(+DR.smooth||0)>0;}
 function drAfterFix(st){
   var P=st.rec,i,j,n;
   /* puncte la ~2 px pe document */
@@ -7636,7 +7638,9 @@ function drBuild(){
   DR.disp=$('#drCv');
   /* 2026.11.28 I3c: cu „Linie cu latență mică” (comutator în consola admin) pânza se trimite direct la ecran */
   DR.lowlat=trFeatOn('lowlat');DR.dctx=null;
-  if(DR.lowlat){try{DR.dctx=DR.disp.getContext('2d',{desynchronized:true,alpha:false});var ca=DR.dctx&&DR.dctx.getContextAttributes&&DR.dctx.getContextAttributes();DR.desync=!!(ca&&ca.desynchronized);}catch(e){DR.dctx=null;}}
+  /* 2026.11.28: fără pânză „desynchronized”: pe tablete pâlpâia, iar cu ea liniile rapide aveau lag (pânza ieșea din accelerarea grafică).
+     Latența mică rămâne: puncte imediate (pointerrawupdate) și puncte prezise. */
+  DR.desync=false;
   if(!DR.dctx)DR.dctx=DR.disp.getContext('2d');
   var tools=$('#drTools');
   DTOOLS.forEach(function(t){
@@ -15357,20 +15361,6 @@ function ovSnapEnd(){if(!OVS.on)return;OVS.on=false;drDirty();}
       x.setTransform(DR.dpr,0,0,DR.dpr,0,0);rlOverlay(x);drHoverOverlay(x);return;
     }
     return prev();
-  };
-})();
-/* 2026.11.28: cu „Linie cu latență mică” pânza de pe ecran e desincronizată (desenul ajunge direct la afișaj).
-   Pe unele tablete se vedea fiecare pas al desenării (fundal, straturi, linie) → pâlpâia. Acum cadrul se compune întâi
-   într-o pânză ascunsă și apoi se pune pe ecran dintr-o singură copiere: tot fără întârziere, dar fără pâlpâit. */
-(function(){
-  var inner=drRender;
-  drRender=function(){
-    if(!DR.desync||!DR.disp||!DR.dctx)return inner();
-    var c=DR.disp,real=DR.dctx;
-    if(!DR._bb||DR._bb.width!==c.width||DR._bb.height!==c.height){DR._bb=drMk(c.width,c.height);DR._bbx=DR._bb.getContext('2d',{alpha:false});}
-    DR.dctx=DR._bbx;
-    try{inner();}finally{DR.dctx=real;}
-    real.setTransform(1,0,0,1,0,0);real.globalAlpha=1;real.globalCompositeOperation='copy';real.drawImage(DR._bb,0,0);real.globalCompositeOperation='source-over';
   };
 })();
 /* slider-ele Mărime și Opacitate din panoul lateral folosesc aceeași scurtătură */
