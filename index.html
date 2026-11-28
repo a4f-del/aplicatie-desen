@@ -14860,6 +14860,11 @@ function tdNotes(root){
 var TDIC={
   gpen:'<path d="M12 2.5 18 10l-6 11.5L6 10Z"/><path d="M12 10v6"/><circle cx="12" cy="9" r="1.2"/>',
   fine:'<path d="M12 2.5 15.5 10 12 21.5 8.5 10Z"/><path d="M12 10v8"/>',
+  /* 2026.11.28: iconițele care lipseau (fără ele butonul ieșea din grilă) */
+  sharp:'<path d="M12 2.5 16 8.5 12 16.5 8 8.5Z"/><path d="M12 8.5v3.5"/><path d="M12 16.5v5"/>',
+  gpencil:'<path d="M4 20l1-5L16 4l4 4L9 19Z"/><path d="M14 6l4 4"/><path d="M13.5 20.5h.01M16.5 18h.01M19.5 20.5h.01M18 15h.01"/>',
+  mix:'<path d="M9 3.5s4.5 5 4.5 8a4.5 4.5 0 0 1-9 0c0-3 4.5-8 4.5-8Z"/><path d="M16 8.5s4.5 5 4.5 8a4.5 4.5 0 0 1-7.6 3.2"/>',
+  wcol:'<path d="M4.5 16c0-2.6 2.3-4.2 4.7-3.6 1.6-2.1 5.2-2 6.5.3 2.5.2 3.9 2.3 3.3 4.4-.6 2.4-3.1 3.2-5.2 2.5-1.8 1.4-4.8 1.3-6.2-.3C5.6 18.9 4.5 17.6 4.5 16Z"/><path d="M15 2.5s2.5 2.8 2.5 4.3a2.5 2.5 0 0 1-5 0c0-1.5 2.5-4.3 2.5-4.3Z"/>',
   maru:'<path d="M12 3c3 3 4.5 6 4.5 8L12 21l-4.5-10C7.5 9 9 6 12 3Z"/><path d="M12 11v6"/>',
   turnip:'<path d="M12 2.5 18 10l-6 11.5L6 10Z"/><path d="M9.5 13h5"/><path d="M12 10v3"/>',
   kabura:'<path d="M8 2.5h8v4.5H8Z"/><path d="M8.5 7 12 21.5 15.5 7"/><path d="M12 11v5"/>',
@@ -15687,7 +15692,7 @@ function mdList(){
   var cf=(DBRUSH[DR.tool]||DR.tool==='eraser')?drC():null;if(cf&&cf.op<.12)M.push({k:'bop',t:'Opacitatea pensulei e '+Math.round(cf.op*100)+'%',w:1,b:[['100%',function(){drC().op=1;drPrefSaveSoon();}]]});
   if(DR.pr&&DR.pr.edit)M.push({k:'pre',t:'Muți punctele de fugă (nu desenezi)',w:1,b:[['✓ Gata',function(){DR.pr.edit=false;}]]});
   else if(DR.pr&&DR.pr.on&&DR.pr.snap!==false)M.push({k:'pr',t:'Liniile se lipesc de punctele de fugă',b:[['✕ Oprește rigla',function(){prSet(0);}]]});
-  if(DR.ruler&&DR.ruler!=='off')M.push({k:'rul',t:'Riglă: linii '+({hor:'orizontale',ver:'verticale'}[DR.ruler]||'ghidate'),b:[['✕ Oprește',function(){DR.ruler='off';}]]});
+  if(DR.ruler&&DR.ruler!=='off')M.push({k:'rul',t:(function(){var R={x:['spre PF X','to VP X'],z:['spre PF Z','to VP Z'],y:['spre PF Y','to VP Y'],hor:['orizontală','horizontal'],ver:['verticală','vertical'],par:['paralelă','parallel'],rad:['radială','radial'],con:['concentrică','concentric'],ell:['elipsă','ellipse']}[DR.ruler]||['pornită','on'];return typeof trL==='function'?trL('Riglă '+R[0],'Ruler: '+R[1]):'Riglă '+R[0];})(),b:[['✕ Oprește',function(){DR.ruler='off';}]]});
   if(typeof PPL!=='undefined'&&PPL.edit)M.push({k:'ple',t:'Muți colțurile planului (nu desenezi)',w:1,b:[['✓ Gata',function(){PPL.edit=false;}]]});
   else if(DR.ppl&&DR.ppl.on)M.push({k:'pl',t:'Plan în perspectivă: '+({floor:'podea',left:'perete ←',right:'perete →',front:'din față',quad:'trasat de tine'}[DR.ppl.mode]||''),b:[['✕ Oprește',function(){plSet('');}]]});
   if(DR.sym&&DR.sym.mode&&DR.sym.mode!=='off')M.push({k:'sym',t:'Simetrie: '+({v:'↔',h:'↕',vh:'✚',rad:'radial',radm:'caleidoscop'}[DR.sym.mode]||DR.sym.mode),b:[['✕ Oprește',function(){DR.sym.mode='off';}]]});
@@ -22840,11 +22845,31 @@ function trExpModes(d){
   }
   DR.sync.push(sync);
 })();
+/* 2026.11.28: „Toată pagina ▾” și bara de moduri („Riglă … ✕ Oprește”) stau în același rând, una lângă alta,
+   în loc să fie centrate amândouă în același loc (se acopereau). Pe ecran îngust rândul se rupe pe două linii. */
+function trTopRow(){
+  var w=document.getElementById('drWrap'),md=document.getElementById('mdBar'),ch=document.getElementById('trPChip');
+  if(!w||!md)return null;
+  var r=document.getElementById('trTop');
+  if(!r){
+    r=document.createElement('div');r.id='trTop';w.appendChild(r);
+    var st=document.createElement('style');st.id='trTopSt';
+    st.textContent='#drWrap #trTop{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 150px);pointer-events:none}'+
+      'body.haschstrip #drWrap #trTop{top:58px}'+
+      '#drWrap #trTop>#trPChip{position:static;transform:none;top:auto;left:auto;flex:none;pointer-events:auto}'+
+      '#drWrap #trTop>.mdbar{position:static;transform:none;top:auto;left:auto;flex:0 1 auto;min-width:0;max-width:100%}';
+    document.head.appendChild(st);
+  }
+  if(ch&&ch.parentNode!==r)r.insertBefore(ch,r.firstChild);
+  if(md.parentNode!==r)r.appendChild(md);
+  if(md.style.top)md.style.top='';if(ch&&ch.style.top)ch.style.top='';
+  return r;
+}
 /* ---------- Etichetele de sus („Toată pagina ▾”, „Desenezi doar în panoul N”) nu mai acoperă bara rapidă Peniță/Radieră ---------- */
 (function(){
   function vis(n){return n&&!n.hidden&&n.offsetParent!==null&&getComputedStyle(n).display!=='none';}
   function stack(){
-    var qs=document.getElementById('drQs'),L=[document.getElementById('mdBar'),document.getElementById('trPChip')];
+    var qs=document.getElementById('drQs'),row=trTopRow(),L=row?[row]:[document.getElementById('mdBar'),document.getElementById('trPChip')];
     var y=null;
     if(vis(qs)){var r=qs.getBoundingClientRect();y=r.bottom+6;}
     L.forEach(function(n){
