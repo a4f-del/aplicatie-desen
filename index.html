@@ -23635,6 +23635,202 @@ function trTopRow(){
   setInterval(entries,700);
 })();
 /*UX2611-MOD-END*/
+/* ---------- 2026.11.28 Telefon vertical (comutator admin „phone”) ----------
+   - uneltele jos, unde ajunge degetul mare; sus rămân Acasă, Anulează/Refă, Simplu/Complet, ⋯ și Meniu
+   - ⋯ arată restul butoanelor de sus pe un al doilea rând
+   - meniul din dreapta (Straturi / Pagină / Ajutoare) urcă de jos, cu mâner: jumătate sau tot ecranul
+   - culorile și pensulele preferate se deschid din butonul de culoare de jos
+   - „Intră în panoul N”: zoom pe panoul ales, desenezi doar în el, săgeți spre panoul anterior/următor
+   - ghid de gesturi, o singură dată (și din Setări → Ajutor) */
+var PHM={on:false,home:null,inPan:false,clip0:false,t:null};
+function phWant(){return trFeatOn('phone')&&DR.built&&innerWidth<600&&innerHeight>innerWidth;}
+function phIc(p){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
+function phCss(){
+  if($('#phSt'))return;
+  var st=document.createElement('style');st.id='phSt';st.textContent=
+  'body.phm #dr .drapp{display:flex;flex-direction:column}'+
+  'body.phm #dr .drmain{order:1;flex:1 1 auto;min-height:0}'+
+  'body.phm #dr .drbar{order:2}body.phm #dr .drcats{order:3}#phBot{display:none}'+
+  'body.phm #phBot{order:4;display:flex;align-items:center;gap:4px;padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--paper);border-top:1px solid var(--sk-line,var(--rule));position:relative;z-index:6}'+
+  'body.phm #phBot #drTools{flex:1 1 auto;min-width:0;margin:0!important;border:0!important;box-shadow:none!important;background:transparent!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;animation:none!important}'+
+  'body.phm #phBot #drTools::-webkit-scrollbar{display:none}'+
+  '#phBot .phb{flex:none;width:48px;height:48px;border-radius:14px;border:0;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}'+
+  '#phBot .phb[aria-pressed="true"]{background:var(--sk-hover,rgba(0,0,0,.06));box-shadow:0 0 0 1px var(--acc,#CBBBA0),0 0 14px rgba(203,187,160,.45)}'+
+  '#phBot .phsw{width:28px;height:28px;border-radius:14px;border:2px solid var(--ink);display:block;box-sizing:border-box}'+
+  '#phBot .phsep{width:1px;height:30px;background:var(--sk-line,var(--rule));flex:none}'+
+  'body.phm:not(.phbar) #dr .drbar{display:none!important}'+
+  'body.phm.phbar #dr .drbar{margin:0 8px 6px!important}'+
+  'body.phm #dr .drtop{flex-wrap:nowrap!important;overflow:hidden!important;margin:6px 6px 0!important}'+
+  'body.phm:not(.phmore) #dr .drtop>*:not(#drClose):not(#drUndo):not(#drRedo):not(#trModeSeg):not(#phMore):not(#drMenu){display:none!important}'+
+  'body.phm.phmore #dr .drtop{flex-wrap:wrap!important;overflow:visible!important}'+
+  'body.phm #dr .drtop .gap{flex:1 1 auto}body.phm #dr .drtop #drMenu{font-size:0;min-width:44px}body.phm #dr .drtop #drMenu .icemo{font-size:20px}body.phm #dr .drtop #drMenu .tbl{display:none!important}body.phm #dr #sdClose{font-size:0!important;min-width:44px;min-height:44px;padding:0 10px!important}body.phm #dr #sdClose .icemo{font-size:18px!important}'+
+  '#phMore{display:none}body.phm #phMore{display:inline-flex;align-items:center;justify-content:center;min-width:44px}'+
+  'body.phm #dr .drtop #drMenu{margin-left:auto}'+
+  /* meniul ca foaie de jos */
+  'body.phm #dr .drside{position:fixed!important;top:auto!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;height:58vh;max-height:calc(100vh - 60px);border-radius:22px 22px 0 0!important;border:1px solid var(--sk-line,var(--rule))!important;border-bottom:0!important;padding-top:0!important;z-index:40!important;box-shadow:0 -10px 30px rgba(0,0,0,.28)!important;transition:height .22s ease}'+
+  'body.phm.phfull #dr .drside{height:calc(100vh - 60px)}'+
+  '.phhd{display:none}body.phm .phhd{display:flex;justify-content:center;align-items:center;position:sticky;top:0;z-index:3;width:calc(100% + 24px);margin:0 -12px 4px;height:28px;border:0;background:inherit;cursor:pointer;padding:0}'+
+  '.phhd span{width:42px;height:5px;border-radius:3px;background:var(--sk-line,#bbb);display:block}'+
+  /* intră în panou */
+  '#phPan{display:none}body.phm #phPan{position:absolute;top:10px;left:8px;right:58px;z-index:7;display:flex;align-items:center;justify-content:center;gap:2px;pointer-events:none}body.phm #phPan>*{pointer-events:auto}'+
+  '#phPan[hidden]{display:none!important}'+
+  '#phPan .phpc{height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--acc,#CBBBA0);background:var(--sk-solid,var(--paper));color:var(--ink);font:inherit;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;box-shadow:0 0 14px rgba(203,187,160,.4);cursor:pointer;white-space:nowrap}'+
+  '#phPan .phnav{display:flex;align-items:center;gap:2px;padding:3px;border-radius:24px;background:var(--sk-solid,var(--paper));border:1px solid var(--sk-line,var(--rule));box-shadow:var(--sk-sh1,0 2px 8px rgba(0,0,0,.15))}'+
+  '#phPan .phnav button{min-width:40px;height:40px;border:0;border-radius:20px;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:grid;place-items:center;padding:0 10px}'+
+  '#phPan .phnav button:disabled{opacity:.35}'+
+  '#phPan .phnav .phx{border:1px solid var(--acc,#CBBBA0);color:var(--ink)}'+
+  '#phPan .phnav b{font-size:13px;padding:0 4px;white-space:nowrap}'+
+  'body.drfocus #phBot,body.drfocus #phPan{display:none!important}'+
+  /* ghidul de gesturi */
+  '.phgcard{max-width:420px;text-align:left}.phgcard h2{margin:2px 0 0;font-size:22px}'+
+  '.phgl{display:flex;flex-direction:column;gap:8px;margin:4px 0}'+
+  '.phgr{display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:14px;background:var(--sk-hover,rgba(0,0,0,.05))}'+
+  '.phgr svg{flex:none;color:var(--acc-ink2,var(--acc,#B49B72))}.phgr b{display:block;font-size:15px;font-weight:600}.phgr small{display:block;font-size:13px;opacity:.75}'+
+  '.phgck{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--sk-line,var(--rule));font-size:14px;line-height:1.35;cursor:pointer}'+
+  '.phgck input{width:22px;height:22px;flex:none;accent-color:var(--acc,#CBBBA0)}'+
+  '.phgcard .phgok{min-height:50px;font-size:16px}';
+  document.head.appendChild(st);
+}
+function phBuildBot(){
+  var b=el('div');b.id='phBot';b.setAttribute('role','toolbar');b.setAttribute('aria-label',trL('Unelte','Tools'));
+  var sep=el('span','phsep');b.appendChild(sep);
+  var c=el('button','phb','<span class="phsw"></span>');c.type='button';c.id='phCol';
+  c.setAttribute('aria-label',trL('Culori și pensule','Colours and brushes'));c.setAttribute('aria-pressed','false');
+  c.addEventListener('click',function(){var on=!document.body.classList.contains('phbar');document.body.classList.toggle('phbar',on);c.setAttribute('aria-pressed',String(on));phView();});
+  b.appendChild(c);
+  var l=el('button','phb',phIc('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'));l.type='button';l.id='phLay';
+  l.setAttribute('aria-label',trL('Straturi și meniu','Layers and menu'));
+  l.addEventListener('click',function(){var m=$('#drMenu');if(m)m.click();setTimeout(phTick,60);});
+  b.appendChild(l);
+  return b;
+}
+function phView(){try{drKeepView();}catch(e){}try{drDirty();}catch(e){}}
+function phApply(){
+  var want=phWant()&&!!$('#dr .drapp');
+  if(want===PHM.on){if(want)phTick();return;}
+  PHM.on=want;phCss();document.body.classList.toggle('phm',want);
+  var tools=$('#drTools'),app=$('#dr .drapp'),bot=$('#phBot');
+  if(want){
+    if(!bot)bot=phBuildBot();
+    app.appendChild(bot);
+    if(tools&&tools.parentNode!==bot){PHM.home={par:tools.parentNode,next:tools.nextSibling};bot.insertBefore(tools,bot.firstChild);}
+    phTick();
+  }else{
+    phPanExit(true);
+    if(tools&&PHM.home&&tools.parentNode===bot){var p=PHM.home.par,n=PHM.home.next;if(n&&n.parentNode===p)p.insertBefore(tools,n);else p.appendChild(tools);}
+    PHM.home=null;
+    document.body.classList.remove('phmore','phbar','phfull');
+    var pp=$('#phPan');if(pp)pp.hidden=true;
+  }
+  setTimeout(phView,30);
+}
+function phPanels(){try{return DR.kind==='page'&&S.page?pageQuads(S.page.layout).length:0;}catch(e){return 0;}}
+function phPanEnter(){
+  if(phPanels()<2)return;
+  if(!PHM.inPan)PHM.clip0=!!DR.clip;
+  PHM.inPan=true;dpZoom();phPanRender();
+  drMsg(trL('Desenezi doar în panoul '+(DR.panel+1)+'. Liniile nu ies din el.','You draw only in panel '+(DR.panel+1)+'. Lines stay inside it.'));
+}
+function phPanGo(d){var n=phPanels();if(!n)return;DR.panel=clamp(DR.panel+d,0,n-1);dpZoom();phPanRender();}
+function phPanExit(quiet){
+  if(!PHM.inPan)return;
+  PHM.inPan=false;DR.clip=PHM.clip0;
+  if(!quiet){try{drFit();}catch(e){}drSync();drDirty();}
+  phPanRender();
+}
+function phPanRender(){
+  var wrap=$('#drWrap');if(!wrap)return;
+  var p=$('#phPan');
+  if(!p){p=el('div');p.id='phPan';wrap.appendChild(p);}
+  var n=phPanels();
+  if(PHM.inPan&&(!n||DR.kind!=='page')){PHM.inPan=false;DR.clip=PHM.clip0;}
+  var show=PHM.on&&n>1&&DR.ready;
+  p.hidden=!show;if(!show){p.innerHTML='';p._k='';return;}
+  var i=clamp(DR.panel||0,0,n-1),k=(PHM.inPan?'in':'out')+i+'/'+n+lgCur();
+  if(p._k===k)return;p._k=k;p.innerHTML='';
+  if(!PHM.inPan){
+    var c=el('button','phpc',phIc('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>').replace('width="22" height="22"','width="16" height="16"'));c.type='button';
+    c.appendChild(document.createTextNode(trL('Intră în panoul ','Enter panel ')+(i+1)));
+    c.addEventListener('click',phPanEnter);p.appendChild(c);
+  }else{
+    var nv=el('div','phnav');p.appendChild(nv);
+    var a=el('button',null,phIc('<path d="M15 5l-7 7 7 7"/>'));a.type='button';a.setAttribute('aria-label',trL('Panoul anterior','Previous panel'));a.disabled=i<=0;a.addEventListener('click',function(){phPanGo(-1);});nv.appendChild(a);
+    nv.appendChild(el('b',null,trL('Panoul ','Panel ')+(i+1)+trL(' din ',' of ')+n));
+    var z=el('button',null,phIc('<path d="M9 5l7 7-7 7"/>'));z.type='button';z.setAttribute('aria-label',trL('Panoul următor','Next panel'));z.disabled=i>=n-1;z.addEventListener('click',function(){phPanGo(1);});nv.appendChild(z);
+    var x=el('button','phx');x.type='button';x.textContent=trL('Ieși','Exit');x.addEventListener('click',function(){phPanExit();});nv.appendChild(x);
+  }
+}
+function phTick(){
+  if(!PHM.on)return;
+  var top=$('#dr .drtop'),menu=$('#drMenu');
+  if(top&&!$('#phMore')){
+    var m=el('button','btn hasic',phIc('<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>'));m.type='button';m.id='phMore';
+    m.setAttribute('aria-label',trL('Mai multe butoane','More buttons'));m.setAttribute('aria-expanded','false');
+    m.addEventListener('click',function(){var on=!document.body.classList.contains('phmore');document.body.classList.toggle('phmore',on);m.setAttribute('aria-expanded',String(on));phView();});
+    if(menu&&menu.parentNode===top)top.insertBefore(m,menu);else top.appendChild(m);
+  }
+  var sd=$('#drSide');
+  if(sd&&!sd.querySelector(':scope > .phhd')){
+    var h=el('button','phhd','<span></span>');h.type='button';h.setAttribute('aria-label',trL('Mărește sau micșorează meniul','Expand or shrink the menu'));
+    h.addEventListener('click',function(){document.body.classList.toggle('phfull');});
+    sd.insertBefore(h,sd.firstChild);
+  }
+  var sc=$('#sdClose');if(sc&&!sc.getAttribute('aria-label'))sc.setAttribute('aria-label',trL('Închide meniul','Close menu'));
+  if(sd&&sd.hidden)document.body.classList.remove('phfull');
+  var lb=$('#phLay');if(lb)lb.setAttribute('aria-pressed',String(!!(sd&&!sd.hidden)));
+  var sw=$('#phCol .phsw');if(sw&&DR.color)sw.style.background=DR.color;
+  phPanRender();phHelpBtn();phGuide(false);
+}
+/* ---------- ghidul de gesturi ---------- */
+function phGuide(force){
+  if($('#phgOv'))return;
+  if(!force){
+    var dr=$('#dr');
+    if(!PHM.on||!dr||dr.hidden||!DR.ready||!DR.inputAsked)return;
+    try{if(localStorage.getItem('trasso-phg'))return;}catch(e){return;}
+    if($('.chrov')||$('#trTour')||[].some.call(document.querySelectorAll('#guideOv'),function(g){return !g.hidden;}))return;
+  }
+  var ov=el('div','chrov');ov.id='phgOv';if(force)ov.style.zIndex='99990';var card=el('div','chrcard phgcard');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');ov.appendChild(card);
+  card.appendChild(el('h2',null,trL('Gesturi rapide','Quick gestures')));
+  card.appendChild(el('p','note',trL('Mai puține butoane pe ecran, mai mult loc pentru desen.','Fewer buttons on screen, more room to draw.')));
+  var L=el('div','phgl');card.appendChild(L);
+  function dots(ps){return '<svg width="40" height="40" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">'+ps.map(function(p){return '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(p[2]||5)+'"/>';}).join('')+'</svg>';}
+  [[dots([[14,20,6],[27,16,6]]),'Atingi cu 2 degete','Tap with 2 fingers','Anulează','Undo'],
+   [dots([[9,22],[20,15],[31,20]]),'Atingi cu 3 degete','Tap with 3 fingers','Refă','Redo'],
+   ['<svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="28" r="4" fill="currentColor"/><circle cx="28" cy="12" r="4" fill="currentColor"/><path d="M6 34l4-4M34 6l-4 4"/></svg>','Ciupești cu 2 degete','Pinch with 2 fingers','Mărești și rotești pagina','Zoom and rotate the page'],
+   ['<svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="20" cy="20" r="6" fill="currentColor"/><circle cx="20" cy="20" r="12" stroke-dasharray="3 4"/></svg>','Ții apăsat un deget','Press and hold a finger','Iei culoarea de pe desen','Pick a colour from the drawing'],
+   [dots([[7,24,4],[15,16,4],[25,15,4],[33,21,4]]),'Atingi cu 4 degete','Tap with 4 fingers','Ascunzi sau arăți meniurile','Hide or show the menus']
+  ].forEach(function(r){var d=el('div','phgr',r[0]);var t=el('div');t.appendChild(el('b',null,trL(r[1],r[2])));t.appendChild(el('small',null,trL(r[3],r[4])));d.appendChild(t);L.appendChild(d);});
+  var lab=el('label','phgck');var ck=document.createElement('input');ck.type='checkbox';ck.checked=DR.input!=='finger';lab.appendChild(ck);
+  lab.appendChild(el('span',null,trL('Desenez cu un creion. Degetul doar mută pagina.','I draw with a stylus. My finger only moves the page.')));card.appendChild(lab);
+  var ok=el('button','btn solid phgok');ok.type='button';ok.textContent=trL('Am înțeles','Got it');card.appendChild(ok);
+  card.appendChild(el('p','note',trL('Le revezi oricând din ⚙ Setări → Ajutor.','See them again anytime in ⚙ Settings → Help.')));
+  function close(){
+    var want=ck.checked?'pen':'finger',cur=DR.input==='finger'?'finger':'pen';
+    if(want!==cur)inpSet(want);
+    try{localStorage.setItem('trasso-phg','1');}catch(e){}
+    ov.remove();document.removeEventListener('keydown',esc,true);
+  }
+  function esc(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}}
+  ok.addEventListener('click',close);document.addEventListener('keydown',esc,true);
+  document.body.appendChild(ov);setTimeout(function(){try{ok.focus();}catch(e){}},50);
+}
+function phHelpBtn(){
+  if($('#phgHelp'))return;
+  var hs=[].filter.call(document.querySelectorAll('.h'),function(h){var t=h.textContent.trim();return (t==='Ajutor'||t==='Help')&&h.nextElementSibling&&h.nextElementSibling.classList.contains('btns');});
+  if(!hs.length)return;
+  var b=drBtn(hs[0].nextElementSibling,trL('Gesturi rapide (telefon)','Quick gestures (phone)'),function(){phGuide(true);});
+  if(b)b.id='phgHelp';
+}
+function phInit(){
+  window.addEventListener('resize',function(){clearTimeout(PHM.t);PHM.t=setTimeout(phApply,150);});
+  setInterval(function(){
+    if(!trFeatOn('phone')){if(PHM.on)phApply();return;}
+    if(!PHM.sync&&DR.sync){PHM.sync=true;DR.sync.push(function(){if(PHM.on)phTick();});}
+    var dr=$('#dr');if(dr&&!dr.hidden)phApply();else if(PHM.inPan)phPanExit(true);
+  },700);
+}
+try{phInit();}catch(e){console.error(e);}
 })();
 </script>
 <script>
