@@ -21509,7 +21509,7 @@ function pfInit(){
   var m0=drMove;drMove=function(e){if(!PFH.on||!DR.stroke)return m0(e);var t=performance.now(),S=PFH.S;
     if(!S)S=PFH.S={t0:t,n:0,gap:0,lt:0,mv:0,fr:0,fgap:0,lf:0,lat:0,latN:0,latMax:0,lastEvT:0};
     m0(e);S.mv+=performance.now()-t;S.n++;if(S.lt)S.gap=Math.max(S.gap,e.timeStamp-S.lt);S.lt=e.timeStamp;S.lastEvT=e.timeStamp;S.end=performance.now();};
-  var r0=drRender;drRender=function(){var S=PFH.S;if(!PFH.on||!DR.stroke||!S)return r0();r0();var n=performance.now();S.fr++;
+  var r0=drRender;drRender=function(){var S=PFH.S;if(!PFH.on||!DR.stroke||!S)return r0();var t1=performance.now();r0();var n=performance.now();S.fr++;S.rj=Math.max(S.rj||0,n-t1);
     if(S.lf)S.fgap=Math.max(S.fgap,n-S.lf);S.lf=n;if(S.lastEvT){var d=n-S.lastEvT;S.lat+=d;S.latN++;S.latMax=Math.max(S.latMax,d);S.lastEvT=0;}};
   setInterval(pfShow,250);
 }
@@ -21522,7 +21522,7 @@ function pfShow(){
   if(S&&!DR.stroke){
     var dur=Math.max(1,(S.end||performance.now())-S.t0),f=function(v){return v.toFixed(1);};
     PFH.last=trL('linie ','line ')+Math.round(dur)+' ms · '+trL('puncte ','points ')+S.n+' ('+Math.round(S.n/dur*1000)+'/s) · '+trL('gol max ','max gap ')+f(S.gap)+' ms\n'+
-      trL('cadre ','frames ')+S.fr+' ('+Math.round(S.fr/dur*1000)+'/s) · '+trL('cadru max ','max frame ')+f(S.fgap)+' ms · '+trL('mișcare ','move ')+f(S.n?S.mv/S.n:0)+' ms\n'+
+      trL('cadre ','frames ')+S.fr+' ('+Math.round(S.fr/dur*1000)+'/s) · '+trL('pauză max ','max pause ')+f(S.fgap)+' ms · '+trL('desen max ','draw max ')+f(S.rj||0)+' ms · '+trL('mișcare ','move ')+f(S.n?S.mv/S.n:0)+' ms\n'+
       trL('întârziere ','delay ')+f(S.latN?S.lat/S.latN:0)+' ms (max '+f(S.latMax)+') · '+(DR.disp?DR.disp.width+'×'+DR.disp.height:'')+' · dpr '+(DR.dpr||1).toFixed(2)+(DR.lowlat?' · lowlat':'');
     PFH.S=null;
   }
@@ -24406,6 +24406,9 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   'html body #dr#dr input[type="range"]{accent-color:#C9AF82}'+
   /* 2. sticlă mată pe bara de sus, panoul din dreapta, glisoare și pastila de pensulă */
   'html body #dr#dr :is(.drtop,#drSide,.drrail,#drQs){background:var(--gl-glass)!important;-webkit-backdrop-filter:blur(16px) saturate(1.15);backdrop-filter:blur(16px) saturate(1.15);border-color:var(--gl-edge)!important}'+
+  /* 2026.11.28: peste pânză fără sticlă mată: blurul se recalcula la fiecare cadru al liniei și pe Galaxy Tab S9 FE cadrele coborau la ~30/s (lag la linii rapide) */
+  'html body #dr#dr :is(.drtop,#drSide,.drrail,#drQs,.drmsg,#trTop,.mdbar,#trPChip,.drctx){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'+
+  'html body #dr#dr :is(.drtop,#drSide,.drrail,#drQs){background:color-mix(in srgb,var(--gl-glass) 70%,var(--paper,#26272b))!important}'+
   /* 3. nimic peste foaie: G-Pen / Radieră jos-stânga, mesajele sus, ca o pastilă caldă */
   'html body #dr#dr #drQs{top:auto!important;bottom:calc(var(--ctxh,0px) + 14px)!important;left:14px!important;right:auto!important;transform:none!important}'+
   'html body #dr#dr .drmsg,html body #dr#dr .drwrap.hasctx .drmsg{top:14px!important;bottom:auto!important;background:rgba(43,36,24,.9)!important;color:#F0EAE0!important;border:1px solid rgba(203,187,160,.5);box-shadow:0 0 24px rgba(214,190,150,.4)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}'+
