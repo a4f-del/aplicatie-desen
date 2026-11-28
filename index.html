@@ -18393,7 +18393,7 @@ var STBRUSH={sharp:1,gpen:1,fine:1,maru:1,turnip:1,kabura:1,school:1,pencil:1,ch
 function stToolName(t){for(var i=0;i<DTOOLS.length;i++)if(DTOOLS[i]&&DTOOLS[i][0]===t)return DTOOLS[i][1];return t;}
 function stCatSlot(c){c=String(c||'');if(/tuș|Cerneală/i.test(c))return 'pen';if(/schiță|Creion/i.test(c))return 'sketch';if(/Pictură|Importate/i.test(c))return 'paint';return 'deco';}
 function stDefault(){
-  var d={v:1,groups:[],items:[],last:{},gone:{},off:false};
+  var d={v:1,groups:[],items:[],last:{},gone:{},off:true,mig2:1};
   STSLOTS.forEach(function(S){
     if(!S[3].length)return;
     var g={id:'g_'+S[0],slot:S[0],name:S[2]};d.groups.push(g);
@@ -18749,6 +18749,8 @@ function stInit(){
     if(!drX3On())ST.d.items=ST.d.items.filter(function(it){return !DX3[it.tool];});
     /* 2026.11.26d: Balonul de replică stă acum lângă Text (doar dacă nu l-ai mutat tu în alt grup) */
     if(!ST.d.mig1){ST.d.mig1=1;ST.d.items.forEach(function(it){if(it.tool==='bubble'&&it.grp==='g_shape'){var g=stG('g_text');if(!g){g={id:'g_text',slot:'text',name:'Text'};ST.d.groups.push(g);}it.grp=g.id;}});stSave();}
+    /* 2026.11.28: Panoul de pensule e oprit implicit (îl pornește doar cine vrea din Setări → Aspect). O singură dată, și pentru panourile salvate înainte. */
+    if(!ST.d.mig2){ST.d.mig2=1;if(!ST.d.offByUser){ST.d.off=true;ST.open=false;}stSave();}
     /* unelte noi din motor, apărute după ce ți-ai salvat panoul */
     STSLOTS.forEach(function(S){S[3].forEach(function(t){
       if(ST.d.items.some(function(x){return x.tool===t;}))return;
@@ -18771,7 +18773,7 @@ function stInit(){
   /* Setări → Aspect */
   var asp=$('#laySeg');
   var w=el('div','btns');w.id='stOpt';
-  drToggle(w,'Panou de pensule (bară cu iconițe, grupuri, setări pe pensulă)',function(){return ST.d&&!ST.d.off;},function(v){if(!ST.d)return;ST.d.off=!v;if(!v)ST.open=false;stSave();stRender();});
+  drToggle(w,'Panou de pensule (bară cu iconițe, grupuri, setări pe pensulă)',function(){return ST.d&&!ST.d.off;},function(v){if(!ST.d)return;ST.d.off=!v;ST.d.offByUser=1;if(!v)ST.open=false;stSave();stRender();});
   if(asp&&asp.parentNode)asp.parentNode.insertBefore(w,asp.nextSibling);
   if(location.protocol==='file:'||/[?&]test\b/.test(location.search))window.__st={ST:ST,stApply:stApply,stI:stI,stSlotClick:stSlotClick,DR:DR,DBR:DBR};
 }
