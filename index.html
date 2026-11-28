@@ -7125,7 +7125,8 @@ function drHistLoad(H,did){
 function drSaveSoon(){
   if(!DR.ready)return;
   clearTimeout(DR.saveT);
-  DR.saveT=setTimeout(drSaveNow,1500);
+  /* 2026.11.28: nu salvează în mijlocul unei linii (salvarea unei pagini mari poate sacada desenul); așteaptă ridicarea creionului */
+  DR.saveT=setTimeout(function go(){if(DR.stroke){DR.saveT=setTimeout(go,700);return;}drSaveNow();},1500);
 }
 /* 2026.11.26: instantaneul desenului deschis (numit drSnapshot: „drSnap(p)” e lipirea pe grilă a lasoului și formelor) (referințe, ca să putem trece imediat la alt desen) */
 function drSnapshot(){
@@ -15356,6 +15357,20 @@ function ovSnapEnd(){if(!OVS.on)return;OVS.on=false;drDirty();}
       x.setTransform(DR.dpr,0,0,DR.dpr,0,0);rlOverlay(x);drHoverOverlay(x);return;
     }
     return prev();
+  };
+})();
+/* 2026.11.28: cu „Linie cu latență mică” pânza de pe ecran e desincronizată (desenul ajunge direct la afișaj).
+   Pe unele tablete se vedea fiecare pas al desenării (fundal, straturi, linie) → pâlpâia. Acum cadrul se compune întâi
+   într-o pânză ascunsă și apoi se pune pe ecran dintr-o singură copiere: tot fără întârziere, dar fără pâlpâit. */
+(function(){
+  var inner=drRender;
+  drRender=function(){
+    if(!DR.desync||!DR.disp||!DR.dctx)return inner();
+    var c=DR.disp,real=DR.dctx;
+    if(!DR._bb||DR._bb.width!==c.width||DR._bb.height!==c.height){DR._bb=drMk(c.width,c.height);DR._bbx=DR._bb.getContext('2d',{alpha:false});}
+    DR.dctx=DR._bbx;
+    try{inner();}finally{DR.dctx=real;}
+    real.setTransform(1,0,0,1,0,0);real.globalAlpha=1;real.globalCompositeOperation='copy';real.drawImage(DR._bb,0,0);real.globalCompositeOperation='source-over';
   };
 })();
 /* slider-ele Mărime și Opacitate din panoul lateral folosesc aceeași scurtătură */
