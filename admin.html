@@ -136,6 +136,10 @@ section.view { display: grid; gap: 20px; align-content: start; }
 
 .panel { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--r-panel); padding: 18px 20px; display: grid; gap: 14px; align-content: start; }
 .panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* comutatoarele din „Funcții noi”: mereu în dreapta textului, pe același rând, oricât de lung e textul */
+.fields > .panel-h { flex-wrap: nowrap; align-items: center; padding: 6px 0; }
+.fields > .panel-h > div { flex: 1 1 auto; min-width: 0; }
+.fields > .panel-h > .sw { flex: none; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
 .grid-rez { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 20px; }
 
