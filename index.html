@@ -7067,6 +7067,10 @@ function drImportProject(file){
     return false;
   });
 }
+/* trasso-cloud.js e un modul separat și nu vede funcțiile din acest bloc: îi dau exact ce folosește
+   (salvare și deschidere din cloud, mesaje). Fără asta „Deschide” din cloud nu făcea nimic. */
+try{Object.defineProperty(window,'DR',{get:function(){return DR;},configurable:true});}catch(e){}
+window.drProjBlob=drProjBlob;window.drImportProject=drImportProject;window.drFloatCommit=drFloatCommit;window.drMsg=drMsg;
 /* persistence (IndexedDB, best effort) */
 function idbOpen(){
   return new Promise(function(res,rej){
