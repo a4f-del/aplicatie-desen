@@ -56,7 +56,7 @@ exports.adminGrant = onCall({ region: 'europe-west1', maxInstances: 2 }, async (
 /* „Șterge contul” din admin.html: același rezultat ca butonul din aplicație,
    pentru cererile primite pe email sau conturile de test.
    Ordinea: întâi loginul (ca omul să nu se mai poată conecta între timp), apoi
-   desenele din Storage, apoi datele din Firestore. Dacă un pas cade, se poate
+   desenele din Storage, apoi datele din Firestore (aceleași ca deleteMyAccount). Dacă un pas cade, se poate
    apăsa din nou: pașii deja făcuți sunt săriți. */
 const BUCKET = 'trasso-sub.firebasestorage.app';
 
@@ -87,27 +87,22 @@ exports.adminDeleteUser = onCall({ region: 'europe-west1', maxInstances: 2, time
     done.files = files.length;
   } catch (e) { throw new HttpsError('internal', 'storage-failed'); }
 
-  // 3. profilul (cu tot ce e sub el) și codul de invitație
+  // 3. la fel ca deleteMyAccount din aplicație: codul de invitație, tokenurile de
+  //    cumpărare, invitațiile (rămân, fără identificator), apoi profilul cu tot ce e sub el
   const ref = db.doc(`users/${uid}`);
   const snap = await ref.get();
-  if (snap.exists) {
-    const code = snap.get('referralCode');
-    if (code && /^[A-Z0-9]{4,12}$/.test(code)) {
-      await Promise.all(['codes', 'referralCodes', 'inviteCodes'].map((c) => db.doc(`${c}/${code}`).delete().catch(() => {})));
-    }
-    done.profile = true;
-  }
+  done.profile = snap.exists;
+  const code = snap.exists ? snap.get('referralCode') : null;
+  if (code) await db.doc(`codes/${code}`).delete();
+  const tokens = await db.collection('purchaseTokens').where('uid', '==', uid).get();
+  const asReferrer = await db.collection('referrals').where('referrer', '==', uid).get();
+  const batch = db.batch();
+  tokens.docs.forEach((d) => batch.delete(d.ref));
+  asReferrer.docs.forEach((d) => batch.update(d.ref, { referrer: 'deleted', code: null }));
+  batch.delete(db.doc(`referrals/${uid}`));
+  await batch.commit();
   await db.recursiveDelete(ref);
-
-  // 4. invitațiile rămân (ca un cod să nu poată fi folosit de două ori), dar fără identificatorul lui
-  const refs = await db.collection('referrals').get();
-  const batch = db.batch(); let n = 0;
-  refs.forEach((d) => {
-    const upd = {};
-    Object.entries(d.data()).forEach(([k, v]) => { if (v === uid) upd[k] = 'deleted'; });
-    if (Object.keys(upd).length) { batch.update(d.ref, upd); n++; }
-  });
-  if (n) await batch.commit();
+  const n = asReferrer.size;
 
   await db.collection('adminLog').add({ action: 'delete-user', uid, by: t.email, at: FieldValue.serverTimestamp(), done });
   return { ok: true, uid, ...done, referrals: n };
