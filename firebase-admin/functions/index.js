@@ -52,3 +52,63 @@ exports.adminGrant = onCall({ region: 'europe-west1', maxInstances: 2 }, async (
     return { ok: true, uid: user.uid, until: ms(bonusEnt[tier]) || 0 };
   });
 });
+
+/* „Șterge contul” din admin.html: același rezultat ca butonul din aplicație,
+   pentru cererile primite pe email sau conturile de test.
+   Ordinea: întâi loginul (ca omul să nu se mai poată conecta între timp), apoi
+   desenele din Storage, apoi datele din Firestore. Dacă un pas cade, se poate
+   apăsa din nou: pașii deja făcuți sunt săriți. */
+const BUCKET = 'trasso-sub.firebasestorage.app';
+
+exports.adminDeleteUser = onCall({ region: 'europe-west1', maxInstances: 2, timeoutSeconds: 120 }, async (req) => {
+  const t = req.auth && req.auth.token;
+  if (!t || t.email_verified !== true || !ADMINS.includes(t.email)) throw new HttpsError('permission-denied', 'not-admin');
+  const email = String((req.data && req.data.email) || '').trim().toLowerCase();
+  let uid = String((req.data && req.data.uid) || '').trim();
+  if (uid && !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new HttpsError('invalid-argument', 'bad-uid');
+  if (!uid) {
+    if (!/^[^@\s]+@[^@\s]+$/.test(email) || email.length > 200) throw new HttpsError('invalid-argument', 'bad-email');
+    try { uid = (await admin.auth().getUserByEmail(email)).uid; }
+    catch (e) { throw new HttpsError('not-found', 'no-user'); }
+  }
+  if (uid === req.auth.uid) throw new HttpsError('failed-precondition', 'self');
+
+  const done = { auth: false, files: 0, profile: false };
+
+  // 1. loginul
+  try { await admin.auth().deleteUser(uid); done.auth = true; }
+  catch (e) { if (e.code !== 'auth/user-not-found') throw new HttpsError('internal', 'auth-failed'); }
+
+  // 2. desenele din cloud
+  try {
+    const bucket = admin.storage().bucket(BUCKET);
+    const [files] = await bucket.getFiles({ prefix: `users/${uid}/` });
+    await Promise.all(files.map((f) => f.delete({ ignoreNotFound: true })));
+    done.files = files.length;
+  } catch (e) { throw new HttpsError('internal', 'storage-failed'); }
+
+  // 3. profilul (cu tot ce e sub el) și codul de invitație
+  const ref = db.doc(`users/${uid}`);
+  const snap = await ref.get();
+  if (snap.exists) {
+    const code = snap.get('referralCode');
+    if (code && /^[A-Z0-9]{4,12}$/.test(code)) {
+      await Promise.all(['codes', 'referralCodes', 'inviteCodes'].map((c) => db.doc(`${c}/${code}`).delete().catch(() => {})));
+    }
+    done.profile = true;
+  }
+  await db.recursiveDelete(ref);
+
+  // 4. invitațiile rămân (ca un cod să nu poată fi folosit de două ori), dar fără identificatorul lui
+  const refs = await db.collection('referrals').get();
+  const batch = db.batch(); let n = 0;
+  refs.forEach((d) => {
+    const upd = {};
+    Object.entries(d.data()).forEach(([k, v]) => { if (v === uid) upd[k] = 'deleted'; });
+    if (Object.keys(upd).length) { batch.update(d.ref, upd); n++; }
+  });
+  if (n) await batch.commit();
+
+  await db.collection('adminLog').add({ action: 'delete-user', uid, by: t.email, at: FieldValue.serverTimestamp(), done });
+  return { ok: true, uid, ...done, referrals: n };
+});

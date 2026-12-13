@@ -496,6 +496,16 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
           <div class="stack" id="gBox"></div>
           <p class="result" id="gMsg" role="status"></p>
         </div>
+        <div class="panel grant" style="margin-top:16px">
+          <h2>Șterge un cont</h2>
+          <p class="mut">Pentru cererile de ștergere primite pe email. Șterge loginul, profilul, codul de invitație, zilele strânse și desenele din cloud. Desenele de pe tableta omului rămân. Nu anulează un abonament Google Play.</p>
+          <div class="stack">
+            <label for="dEmail">Email</label>
+            <input type="email" id="dEmail" placeholder="nume@gmail.com" list="emails" autocomplete="off">
+          </div>
+          <div><button class="btn danger" id="dBtn">Șterge contul</button></div>
+          <p class="result" id="dMsg" role="status"></p>
+        </div>
       </section>
 
       <!-- ============ SETĂRI ============ -->
@@ -1111,6 +1121,42 @@ function renderMatch() {
 }
 $('gEmail').addEventListener('input', renderMatch);
 
+/* ---------- ștergerea unui cont ---------- */
+const DERR = { 'no-user': 'Nu există niciun cont Trasso cu emailul ăsta.', 'bad-email': 'Emailul nu arată bine.',
+  'self': 'Nu îți poți șterge propriul cont de admin de aici.', 'not-admin': 'Doar contul de admin poate face asta.',
+  'auth-failed': 'Loginul nu s-a putut șterge. Încearcă din nou.', 'storage-failed': 'Loginul e șters, dar desenele din cloud nu. Apasă din nou ca să termini.' };
+async function delAccount({ uid, email, paid }, out, after) {
+  const who = email || uid;
+  const okd = await ask({
+    title: 'Ștergi contul?',
+    body: `Se șterg loginul lui ${who}, profilul, codul de invitație, zilele strânse și toate desenele din cloud.${paid ? ' Are abonament plătit: ștergerea NU îl anulează, omul trebuie să-l anuleze din Google Play.' : ''} Nu se poate anula.`,
+    ok: 'Șterge definitiv', danger: true, check: 'Am înțeles că nu se poate anula',
+  });
+  if (!okd) return false;
+  const setOut = (t) => { if (out) out.textContent = t; };
+  setOut('Se șterge…');
+  try {
+    const r = await FN.httpsCallable(fns, 'adminDeleteUser')(uid ? { uid, email } : { email });
+    const d = r.data;
+    const t = `Contul ${who} a fost șters${d.files ? ` (cu ${d.files === 1 ? 'un desen' : d.files + ' desene'} din cloud)` : ''}.`;
+    setOut(t); toast(t);
+    if (after) after();
+    load();
+    return true;
+  } catch (e) {
+    const k = (e && e.message) || '';
+    const t = DERR[k] || (e.code === 'functions/not-found' ? 'Funcția adminDeleteUser nu e încă publicată (vezi ghidul, pasul „Șterge contul”).' : 'Nu a mers: ' + (k || e.code));
+    setOut(t); toast(t, true);
+    return false;
+  }
+}
+$('dBtn').onclick = async () => {
+  const email = $('dEmail').value.trim();
+  if (!email) { toast('Scrie emailul contului.', true); $('dEmail').focus(); return; }
+  const u = USERS.find((x) => (x.email || '').toLowerCase() === email.toLowerCase());
+  if (await delAccount({ uid: u ? u.id : '', email, paid: !!u && u.source === 'paid' }, $('dMsg'))) $('dEmail').value = '';
+};
+
 /* ---------- detaliile unui cont ---------- */
 let openId = null;
 function openUser(id) {
@@ -1137,8 +1183,11 @@ function openUser(id) {
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn sm" id="shCopy">Copiază emailul</button>
       <a class="btn sm" href="https://console.firebase.google.com/u/1/project/trasso-sub/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(u.id)}" target="_blank" rel="noopener">Deschide în Firestore</a>
-    </div>`;
+      <button class="btn sm danger" id="shDel">Șterge contul</button>
+    </div>
+    <p class="result" id="shDelMsg" role="status"></p>`;
   grantForm($('shGrant'), () => u.email, { out: $('shMsg'), revoke: u.source === 'manual' });
+  $('shDel').onclick = () => delAccount({ uid: u.id, email: u.email, paid: u.source === 'paid' }, $('shDelMsg'), () => $('sheet').close());
   $('shCopy').onclick = () => navigator.clipboard.writeText(u.email).then(() => toast('Email copiat.'), () => toast('Nu am putut copia emailul.', true));
   if (!$('sheet').open) $('sheet').showModal();
 }
