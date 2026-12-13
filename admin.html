@@ -505,6 +505,8 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
             <div class="s"><span class="mut small">Abonamente</span><b id="billState"></b><span class="mut small" id="billSub"></span></div>
             <button class="btn" id="btnBilling"></button>
           </div>
+          <label id="hideRow" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 4px"><input type="checkbox" id="proHidden" style="margin-top:3px">
+            <span><b>Ascunde PRO și PRO+ cât abonamentele sunt oprite</b><br><span class="mut small">Pentru lansarea fără PFA: Animația, Marionetele, Filmul, Fundalul 3D, materialele PRO și ecranul cu planuri nu apar deloc în aplicația din Play. Salvarea în cloud rămâne gratuită. Conturile cărora le dai PRO / PRO+ de aici le văd în continuare (testeri, contul de verificare Google). Debifat = totul gratuit pentru toți, ca până acum.</span></span></label>
           <details><summary>Când le pornești</summary>
             <p class="mut">Cât timp sunt oprite, PRO și PRO+ sunt gratuite pentru toți. Când le pornești, zilele PRO+ din invitații încep să curgă. Pornește-le după ce ai PFA-ul și cele 4 abonamente sunt active în Google Play:</p>
             <div class="pids" style="margin-top:8px"><code>trasso_pro_monthly</code><code>trasso_pro_yearly</code><code>trasso_proplus_monthly</code><code>trasso_proplus_yearly</code></div>
@@ -665,7 +667,7 @@ const FOREVER = Date.UTC(2099, 0, 1);
 // abonamentele din Google Play → ce deblochează (câte unul pe lună și pe an, vezi ghidul)
 const PRODUCTS = { trasso_pro_monthly: 'pro', trasso_pro_yearly: 'pro', trasso_proplus_monthly: 'proplus', trasso_proplus_yearly: 'proplus' };
 const PNAME = { trasso_pro_monthly: 'PRO lunar', trasso_pro_yearly: 'PRO anual', trasso_proplus_monthly: 'PRO+ lunar', trasso_proplus_yearly: 'PRO+ anual' };
-const DEF = { billingEnabled: false, referralEnabled: true, referralRewardDays: 30, referralMaxPerUser: 2,
+const DEF = { billingEnabled: false, proHidden: false, referralEnabled: true, referralRewardDays: 30, referralMaxPerUser: 2,
   referralMaxAccountAgeDays: 14, cloudMaxProjects: 10, cloudMaxMB: 50, featColor2: false, featManhwa: false, featLowlat: false, featVector: false, featPhone: false, products: PRODUCTS };
 let cfg = { ...DEF };
 
@@ -916,8 +918,9 @@ function renderBilling() {
   const on = cfg.billingEnabled === true;
   $$('[data-state]').forEach((p) => {
     p.className = 'state ' + (on ? 'on' : 'off');
-    p.innerHTML = `<span class="dot"></span>${on ? 'Abonamente pornite' : 'Totul gratuit'}`;
-    p.title = on ? 'Funcțiile PRO cer abonament prin Google Play.' : 'Abonamentele sunt oprite: PRO și PRO+ sunt gratuite pentru toți.';
+    const hid = !on && cfg.proHidden === true;
+    p.innerHTML = `<span class="dot"></span>${on ? 'Abonamente pornite' : hid ? 'PRO ascuns' : 'Totul gratuit'}`;
+    p.title = on ? 'Funcțiile PRO cer abonament prin Google Play.' : hid ? 'Abonamentele sunt oprite și PRO / PRO+ nu apar în aplicația nativă.' : 'Abonamentele sunt oprite: PRO și PRO+ sunt gratuite pentru toți.';
   });
 }
 function renderChart() {
@@ -1176,8 +1179,11 @@ function fillForm() {
 }
 function show() {
   const on = cfg.billingEnabled === true;
-  $('billState').textContent = on ? 'Pornite' : 'Oprite, totul e gratuit';
-  $('billSub').textContent = on ? 'Utilizatorii plătesc prin Google Play.' : 'Perioada de lansare: PRO și PRO+ sunt gratuite pentru toți.';
+  const hid = !on && cfg.proHidden === true;
+  $('billState').textContent = on ? 'Pornite' : hid ? 'Oprite, PRO și PRO+ ascunse' : 'Oprite, totul e gratuit';
+  $('billSub').textContent = on ? 'Utilizatorii plătesc prin Google Play.' : hid ? 'Aplicația arată doar uneltele gratuite; PRO apare ca noutate când pornești abonamentele.' : 'Perioada de lansare: PRO și PRO+ sunt gratuite pentru toți.';
+  $('proHidden').checked = cfg.proHidden === true;
+  $('hideRow').hidden = on;
   $('btnBilling').textContent = on ? 'Oprește abonamentele' : 'Pornește abonamentele';
   $('btnBilling').className = 'btn ' + (on ? 'danger' : 'pri');
   if (!isDirty() || $('saveBar').hidden) fillForm(); // nu-ți strica modificările nesalvate
@@ -1266,6 +1272,19 @@ $('btnBilling').onclick = async () => {
     await F.setDoc(cfgRef, { ...DEF, ...cfg, ...keep, products: PRODUCTS, billingEnabled: turnOn, updatedAt: F.serverTimestamp() });
     toast(turnOn ? 'Abonamentele sunt pornite.' : 'Abonamentele sunt oprite.');
   } catch (e) { toast('Nu am putut schimba: ' + e.code, true); }
+};
+
+$('proHidden').onchange = async () => {
+  const hide = $('proHidden').checked;
+  const okd = await ask(hide
+    ? { title: 'Ascunzi PRO și PRO+?', body: 'În aplicația nativă dispar Animația, Marionetele, Filmul, Fundalul 3D, materialele PRO și planurile. Desenele și animațiile existente nu se pierd. Conturile cu PRO dat din consolă le văd în continuare.', ok: 'Ascunde' }
+    : { title: 'Arăți PRO și PRO+ gratuit?', body: 'Toată lumea primește PRO și PRO+ gratuit, ca în testul închis.', ok: 'Arată gratuit' });
+  if (!okd) { $('proHidden').checked = !hide; return; }
+  try {
+    const keep = Object.fromEntries(CF.map(([, k]) => [k, cfgVals()[k]]));
+    await F.setDoc(cfgRef, { ...DEF, ...cfg, ...keep, products: PRODUCTS, proHidden: hide, updatedAt: F.serverTimestamp() });
+    toast(hide ? 'PRO și PRO+ sunt ascunse. Aplicația le scoate la următoarea pornire.' : 'PRO și PRO+ sunt din nou gratuite pentru toți.');
+  } catch (e) { $('proHidden').checked = !hide; toast('Nu am putut schimba: ' + e.code, true); }
 };
 
 /* ---------- autentificare ---------- */
