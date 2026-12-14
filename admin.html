@@ -775,7 +775,9 @@ function classify(d) {
     until = Math.max(ms(b.proplus), ms(b.pro));
   }
   const u = {
-    id: d.__id, email: d.email || '', name: d.displayName || '', plan, source, until, pid,
+    // __id too: the testers list (config/app.beta) and its rows look accounts up by u.__id; without it a new
+    // tester was saved under "undefined" and the app never matched the account (14 Dec 2026).
+    id: d.__id, __id: d.__id, email: d.email || '', name: d.displayName || '', plan, source, until, pid,
     playState: (d.play && d.play.state) || '', created: ms(d.createdAt), seen: ms(d.lastSeen),
     invited: d.referralCount || 0, bonusDays: d.bonusDays || 0,
     paidLast: Math.max(ms(p.proplus), ms(p.pro)),
@@ -1267,7 +1269,8 @@ $('tAdd').onclick = async () => {
   if (!u) { toast(USERS.length ? 'Nu găsesc contul. Persoana trebuie să se conecteze o dată în Trasso.' : 'Lista de conturi nu s-a încărcat încă.', true); return; }
   const fs = [['tColor', 'color2'], ['tManhwa', 'manhwa'], ['tLowlat', 'lowlat'], ['tVector', 'vector'], ['tPhone', 'phone']].filter(([id]) => $(id).checked).map(([, f]) => f);
   if (!fs.length) { toast('Bifează cel puțin o funcție.', true); return; }
-  const b = betaNow(); b[u.__id] = Array.from(new Set([...(b[u.__id] || []), ...fs]));
+  if (!u.__id) { toast('Contul nu are cod încă. Reîncarcă pagina și încearcă din nou.', true); return; }
+  const b = betaNow(); delete b.undefined; b[u.__id] = Array.from(new Set([...(b[u.__id] || []), ...fs]));
   await saveBeta(b, `${u.email} poate testa: ${b[u.__id].map((f) => FEATN[f]).join(', ')}.`);
   $('tEmail').value = '';
 };
