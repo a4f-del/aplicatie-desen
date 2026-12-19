@@ -164,6 +164,14 @@ section.view { display: grid; gap: 20px; align-content: start; }
 .stat .v { font: 900 32px/1.1 var(--display); font-variant-numeric: tabular-nums; }
 .stat .sub { color: var(--ink-3); font-size: 13px; }
 .chart { width: 100%; height: 170px; display: block; color: var(--ink-2); }
+/* ---------- Cine deschide Trasso ---------- */
+.opens { display: grid; gap: 14px; margin-bottom: 20px; }
+.opens .stats { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.opens .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ink-2); font-size: 13px; }
+.opens .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.opens .facts { display: flex; gap: 6px 18px; flex-wrap: wrap; color: var(--ink-2); font-size: 13.5px; margin: 0; }
+.opens .facts b { color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) { .opens .stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 .watch { list-style: none; margin: 0; padding: 0; display: grid; }
 .watch li + li { border-top: 1px solid var(--line-soft); }
 .watch button { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 4px; background: transparent; border: 0; text-align: left; cursor: pointer; border-radius: 6px; }
@@ -407,6 +415,23 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
 
       <!-- ============ UTILIZATORI ============ -->
       <section class="view" id="v-utilizatori" data-title="Utilizatori" hidden>
+        <div class="opens">
+          <div class="panel">
+            <div class="panel-h"><h2>Cine deschide Trasso</h2><span class="mut small">cu și fără cont · aplicația din Play</span></div>
+            <p class="mut small" id="opensNote"></p>
+          </div>
+          <div class="panel stats">
+            <div class="stat"><span class="lab">Azi</span><span class="v" id="oDay">–</span><span class="sub" id="oDaySub"></span></div>
+            <div class="stat"><span class="lab">Săptămâna asta</span><span class="v" id="oWeek">–</span><span class="sub" id="oWeekSub"></span></div>
+            <div class="stat"><span class="lab">Luna asta</span><span class="v" id="oMonth">–</span><span class="sub" id="oMonthSub"></span></div>
+            <div class="stat"><span class="lab">Instalări noi</span><span class="v" id="oNew">–</span><span class="sub">în ultimele 30 de zile</span></div>
+          </div>
+          <div class="panel">
+            <div class="panel-h"><h2>Dispozitive pe zi</h2><span class="legend"><span><i style="background:var(--beige)"></i>fără cont</span><span><i style="background:currentColor;opacity:.4"></i>cu cont</span></span></div>
+            <svg id="opensChart" class="chart" role="img" aria-label="Dispozitive care au deschis Trasso pe zi, ultimele 30 de zile"></svg>
+            <p class="facts" id="opensFacts"></p>
+          </div>
+        </div>
         <div class="toolbar">
           <label class="search"><span class="sr">Caută</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
@@ -732,6 +757,7 @@ function go(id, push = true) {
   try { localStorage.setItem('trasso-admin-tab', id); } catch (e) {}
   window.scrollTo({ top: 0 });
   if (id === 'rezumat' && USERS.length) renderChart();
+  if (id === 'utilizatori' && STATS) renderOpens();
 }
 $$('.nav button').forEach((b) => { b.onclick = () => go(b.dataset.go); });
 window.addEventListener('popstate', () => go(location.hash.slice(1), false));
@@ -793,18 +819,23 @@ function watchReason(u, now) {
   return null;
 }
 let loading = false;
+let STATS = null;
 async function load() {
   if (loading) return;
   loading = true;
   $('btnReload').disabled = true;
   $('upd').textContent = 'Se încarcă datele…';
   try {
-    const [us, rs] = await Promise.all([
+    const [us, rs, st] = await Promise.all([
       F.getDocs(F.collection(db, 'users')),
       F.getDocs(F.collection(db, 'referrals')).catch(() => ({ docs: [] })),
+      F.getDocs(F.collection(db, 'stats')).then((s) => {
+        const o = {}; s.docs.forEach((d) => { o[d.id] = d.data(); }); return o;
+      }).catch((e) => ({ __err: e.code || e.message || 'eroare' })),
     ]);
     USERS = us.docs.map((d) => classify({ ...d.data(), __id: d.id }));
     REFS = rs.docs.map((d) => ({ ...d.data(), created: ms(d.get('createdAt')) }));
+    STATS = st;
     $('upd').textContent = 'Actualizat la ' + new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
     $('emails').innerHTML = USERS.filter((u) => u.email).map((u) => `<option value="${esc(u.email)}">${esc(u.name)}</option>`).join('');
     renderAll();
@@ -865,6 +896,7 @@ function renderAll() {
   renderWatch();
   renderSubs(m);
   if (!$('v-rezumat').hidden) renderChart();
+  if (!$('v-utilizatori').hidden) renderOpens();
   renderTable();
   renderMoney(m);
   renderMatch();
@@ -964,6 +996,80 @@ function renderChart() {
   [0, 14, 29].forEach((i) => { g += `<text x="${(P + i * bw + bw / 2).toFixed(1)}" y="${H - 6}" font-size="11" text-anchor="${i === 29 ? 'end' : i === 0 ? 'start' : 'middle'}" fill="currentColor" opacity=".7">${i === 29 ? 'azi' : lab(i)}</text>`; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = g;
+}
+
+/* ---------- cine deschide Trasso (stats/*, numere anonime din aplicația nativă) ----------
+   Fiecare tabletă adaugă +1 o singură dată pe zi, pe săptămână ISO și pe lună (ora României),
+   fără niciun cod al dispozitivului. Vezi UsageStats.kt în trasso-native-test. */
+const RO_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit' });
+function roDate(back) {
+  const [y, m, d] = RO_DAY.format(new Date()).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - back));
+}
+const p2 = (n) => String(n).padStart(2, '0');
+const dKey = (t) => `d-${t.getUTCFullYear()}-${p2(t.getUTCMonth() + 1)}-${p2(t.getUTCDate())}`;
+function wKey(t) {
+  const x = new Date(t); const wd = (x.getUTCDay() + 6) % 7;
+  x.setUTCDate(x.getUTCDate() - wd + 3);
+  const y = x.getUTCFullYear(), jan4 = new Date(Date.UTC(y, 0, 4));
+  const w = 1 + Math.round(((x - jan4) / DAY - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
+  return `w-${y}-W${p2(w)}`;
+}
+const mKey = (t) => `m-${t.getUTCFullYear()}-${p2(t.getUTCMonth() + 1)}`;
+const nf = (n) => (n || 0).toLocaleString('ro-RO');
+function opensSplit(o) {
+  if (!o || !o.opens) return '';
+  return `${nf(o.noacct)} fără cont · ${nf(o.acct)} cu cont`;
+}
+function renderOpens() {
+  const S = STATS || {};
+  const err = S.__err;
+  const today = roDate(0);
+  const day = S[dKey(today)], week = S[wKey(today)], month = S[mKey(today)];
+  const any = Object.keys(S).some((k) => /^d-/.test(k));
+  $('opensNote').textContent = err
+    ? (/permission/i.test(err) ? 'Firestore nu lasă încă panoul să citească numerele: publică regulile pentru „stats” (pasul din ghidul Firebase).' : 'Numerele nu s-au încărcat: ' + err)
+    : any ? 'Un dispozitiv e numărat o dată pe zi, o dată pe săptămână și o dată pe lună, după ora României. Nu se trimite niciun cod al dispozitivului, deci nu poți vedea cine e cine, doar câți sunt. Cine oprește „Statistici anonime” în aplicație nu e numărat.'
+    : 'Încă nu sunt date. Numerele apar după ce versiunea nouă a aplicației ajunge în Play și cineva o deschide.';
+  [['oDay', day], ['oWeek', week], ['oMonth', month]].forEach(([id, o]) => {
+    $(id).textContent = err ? '–' : nf(o && o.opens);
+    $(id + 'Sub').textContent = err ? '' : opensSplit(o);
+  });
+  let nw = 0;
+  for (let i = 0; i < 30; i++) nw += (S[dKey(roDate(i))] || {}).new || 0;
+  $('oNew').textContent = err ? '–' : nf(nw);
+
+  // grafic: 30 de zile, fără cont jos (bej), cu cont deasupra
+  const svg = $('opensChart');
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 170, P = 24, T = 14, days = 30;
+  const rows = Array.from({ length: days }, (_, i) => { const t = roDate(days - 1 - i); const o = S[dKey(t)] || {}; return { t, a: o.acct || 0, n: o.noacct || 0 }; });
+  const max = Math.max(1, ...rows.map((r) => r.a + r.n));
+  const bw = (W - P) / days, y0 = H - P;
+  const lab = (t) => t.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  let g = `<line x1="${P}" x2="${W}" y1="${y0}" y2="${y0}" stroke="currentColor" opacity=".25"/>`;
+  g += `<line x1="${P}" x2="${W}" y1="${T}" y2="${T}" stroke="currentColor" opacity=".1" stroke-dasharray="2 4"/>`;
+  g += `<text x="0" y="${T + 4}" font-size="11" fill="currentColor" opacity=".7">${max}</text><text x="0" y="${y0 + 4}" font-size="11" fill="currentColor" opacity=".7">0</text>`;
+  rows.forEach((r, i) => {
+    const x = (P + i * bw + 1).toFixed(1), w = Math.max(2, bw - 3).toFixed(1);
+    const hn = (y0 - T) * r.n / max, ha = (y0 - T) * r.a / max;
+    const tip = `<title>${lab(r.t)}: ${r.n + r.a} ${r.n + r.a === 1 ? 'dispozitiv' : 'dispozitive'} (${r.n} fără cont, ${r.a} cu cont)</title>`;
+    if (r.n) g += `<rect x="${x}" y="${(y0 - Math.max(hn, 2)).toFixed(1)}" width="${w}" height="${Math.max(hn, 2).toFixed(1)}" rx="2" fill="var(--beige)">${tip}</rect>`;
+    if (r.a) g += `<rect x="${x}" y="${(y0 - Math.max(hn, r.n ? 2 : 0) - Math.max(ha, 2)).toFixed(1)}" width="${w}" height="${Math.max(ha, 2).toFixed(1)}" rx="2" fill="currentColor" opacity=".4">${tip}</rect>`;
+  });
+  [0, 14, 29].forEach((i) => { g += `<text x="${(P + i * bw + bw / 2).toFixed(1)}" y="${H - 6}" font-size="11" text-anchor="${i === 29 ? 'end' : i === 0 ? 'start' : 'middle'}" fill="currentColor" opacity=".7">${i === 29 ? 'azi' : lab(rows[i].t)}</text>`; });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+
+  // versiuni azi, limbă și tip de ecran în luna asta
+  const vp = 'v-' + dKey(today).slice(2) + '-';
+  const vers = Object.keys(S).filter((k) => k.startsWith(vp)).map((k) => [k.slice(vp.length), S[k].opens || 0]).sort((a, b) => b[1] - a[1]);
+  const f = [];
+  if (vers.length) f.push(`Versiuni azi: ${vers.map(([v, c]) => `<b>cod ${esc(v)}</b>: ${nf(c)}`).join(', ')}`);
+  if (month && month.opens) {
+    f.push(`Limba, luna asta: <b>română</b> ${nf(month.ro)}, <b>engleză</b> ${nf(month.en)}`);
+    f.push(`Ecran: <b>tabletă</b> ${nf(month.tablet)}, <b>telefon</b> ${nf(month.phone)}`);
+  }
+  $('opensFacts').innerHTML = err ? '' : f.map((x) => `<span>${x}</span>`).join('');
 }
 
 /* ---------- lista de utilizatori ---------- */
@@ -1370,7 +1476,7 @@ A.onAuthStateChanged(auth, async (u) => {
   load();
 });
 let rz;
-window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (USERS.length && !$('v-rezumat').hidden) renderChart(); }, 120); });
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (USERS.length && !$('v-rezumat').hidden) renderChart(); if (STATS && !$('v-utilizatori').hidden) renderOpens(); }, 120); });
 </script>
 </body>
 </html>
