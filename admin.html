@@ -541,7 +541,7 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
             <button class="btn" id="btnBilling"></button>
           </div>
           <label id="hideRow" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 4px"><input type="checkbox" id="proHidden" style="margin-top:3px">
-            <span><b>Ascunde PRO și PRO+ cât abonamentele sunt oprite</b><br><span class="mut small">Pentru lansarea fără PFA: Animația, Marionetele, Filmul, Fundalul 3D, materialele PRO și ecranul cu planuri nu apar deloc în aplicația din Play. Salvarea în cloud rămâne gratuită. Conturile cărora le dai PRO / PRO+ de aici le văd în continuare (testeri, contul de verificare Google). Debifat = totul gratuit pentru toți, ca până acum.</span></span></label>
+            <span><b>Ascunde PRO și PRO+ cât abonamentele sunt oprite</b><br><span class="mut small">Pentru lansarea fără PFA: Animația, Marionetele, Filmul, Fundalul rapid, materialele PRO și ecranul cu planuri nu apar deloc în aplicația din Play. Salvarea în cloud rămâne gratuită. Conturile cărora le dai PRO / PRO+ de aici le văd în continuare (testeri, contul de verificare Google). Debifat = totul gratuit pentru toți, ca până acum.</span></span></label>
           <details><summary>Când le pornești</summary>
             <p class="mut">Cât timp sunt oprite, PRO și PRO+ sunt gratuite pentru toți. Când le pornești, zilele PRO+ din invitații încep să curgă. Pornește-le după ce ai PFA-ul și cele 4 abonamente sunt active în Google Play:</p>
             <div class="pids" style="margin-top:8px"><code>trasso_pro_monthly</code><code>trasso_pro_yearly</code><code>trasso_proplus_monthly</code><code>trasso_proplus_yearly</code></div>
@@ -586,8 +586,8 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
                 <label class="sw"><span class="sr">Unelte inteligente pornite pentru toți</span><input type="checkbox" id="fAi"><span></span></label></div>
               <div class="panel-h"><div><b>Manechin 3D (aplicația Android, PRO)</b><p class="mut small">Manechinul cu volum, cu ipostaze gata făcute, înlocuiește manechinul plat.</p></div>
                 <label class="sw"><span class="sr">Manechin 3D pornit pentru toți</span><input type="checkbox" id="fMan3d"><span></span></label></div>
-              <div class="panel-h"><div><b>Locuri 3D (aplicația Android, PRO+)</b><p class="mut small">Constructorul de orașe, camere și hărți: pui locul într-un panou, din orice unghi, și îi schimbi unghiul mai târziu. Fără PRO+ apare cu lacăt; în modul „Ascuns” nu apare deloc.</p></div>
-                <label class="sw"><span class="sr">Locuri 3D pornite pentru toți</span><input type="checkbox" id="fPlaces"><span></span></label></div>
+              <div class="panel-h"><div><b>Creator de lumi (aplicația Android, PRO+)</b><p class="mut small">Constructorul de orașe, camere și hărți: pui locul într-un panou, din orice unghi, și îi schimbi unghiul mai târziu. Fără PRO+ apare cu lacăt; în modul „Ascuns” nu apare deloc.</p></div>
+                <label class="sw"><span class="sr">Creator de lumi pornite pentru toți</span><input type="checkbox" id="fPlaces"><span></span></label></div>
             </div>
           </div>
         </form>
@@ -604,7 +604,7 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
               <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tPhone"> Telefon</label>
               <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tAi"> Unelte inteligente</label>
               <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tMan3d"> Manechin 3D</label>
-              <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tPlaces"> Locuri 3D</label>
+              <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tPlaces"> Creator de lumi</label>
               <button class="btn pri sm" id="tAdd" type="button">Adaugă tester</button>
             </div>
             <p class="mut small" id="tMsg" role="status"></p>
@@ -1360,7 +1360,7 @@ function show() {
 }
 $('cfgForm').addEventListener('input', () => { $('saveBar').hidden = !isDirty(); });
 /* testeri: config/app.beta = { uid: ['manhwa', 'color2'] } (după uid, nu după email: config/app e citit de toată lumea) */
-const FEATN = { color2: 'Colorare', manhwa: 'Mod Manhwa', lowlat: 'Latență mică', vector: 'Straturi vector', phone: 'Telefon', ai: 'Unelte inteligente', mannequin3d: 'Manechin 3D', places3d: 'Locuri 3D' };
+const FEATN = { color2: 'Colorare', manhwa: 'Mod Manhwa', lowlat: 'Latență mică', vector: 'Straturi vector', phone: 'Telefon', ai: 'Unelte inteligente', mannequin3d: 'Manechin 3D', places3d: 'Creator de lumi' };
 function renderTesters() {
   const box = $('tList'); if (!box) return;
   const beta = (cfg.beta && typeof cfg.beta === 'object') ? cfg.beta : {};
@@ -1450,7 +1450,7 @@ $('btnBilling').onclick = async () => {
 $('proHidden').onchange = async () => {
   const hide = $('proHidden').checked;
   const okd = await ask(hide
-    ? { title: 'Ascunzi PRO și PRO+?', body: 'În aplicația nativă dispar Animația, Marionetele, Filmul, Fundalul 3D, materialele PRO și planurile. Desenele și animațiile existente nu se pierd. Conturile cu PRO dat din consolă le văd în continuare.', ok: 'Ascunde' }
+    ? { title: 'Ascunzi PRO și PRO+?', body: 'În aplicația nativă dispar Animația, Marionetele, Filmul, Fundalul rapid, materialele PRO și planurile. Desenele și animațiile existente nu se pierd. Conturile cu PRO dat din consolă le văd în continuare.', ok: 'Ascunde' }
     : { title: 'Arăți PRO și PRO+ gratuit?', body: 'Toată lumea primește PRO și PRO+ gratuit, ca în testul închis.', ok: 'Arată gratuit' });
   if (!okd) { $('proHidden').checked = !hide; return; }
   try {
