@@ -586,6 +586,8 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
                 <label class="sw"><span class="sr">Unelte inteligente pornite pentru toți</span><input type="checkbox" id="fAi"><span></span></label></div>
               <div class="panel-h"><div><b>Manechin 3D (aplicația Android, PRO)</b><p class="mut small">Manechinul cu volum, cu ipostaze gata făcute, înlocuiește manechinul plat.</p></div>
                 <label class="sw"><span class="sr">Manechin 3D pornit pentru toți</span><input type="checkbox" id="fMan3d"><span></span></label></div>
+              <div class="panel-h"><div><b>Locuri 3D (aplicația Android, PRO+)</b><p class="mut small">Constructorul de orașe, camere și hărți: pui locul într-un panou, din orice unghi, și îi schimbi unghiul mai târziu. Fără PRO+ apare cu lacăt; în modul „Ascuns” nu apare deloc.</p></div>
+                <label class="sw"><span class="sr">Locuri 3D pornite pentru toți</span><input type="checkbox" id="fPlaces"><span></span></label></div>
             </div>
           </div>
         </form>
@@ -602,6 +604,7 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
               <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tPhone"> Telefon</label>
               <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tAi"> Unelte inteligente</label>
               <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tMan3d"> Manechin 3D</label>
+              <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tPlaces"> Locuri 3D</label>
               <button class="btn pri sm" id="tAdd" type="button">Adaugă tester</button>
             </div>
             <p class="mut small" id="tMsg" role="status"></p>
@@ -710,7 +713,7 @@ const FOREVER = Date.UTC(2099, 0, 1);
 const PRODUCTS = { trasso_pro_monthly: 'pro', trasso_pro_yearly: 'pro', trasso_proplus_monthly: 'proplus', trasso_proplus_yearly: 'proplus' };
 const PNAME = { trasso_pro_monthly: 'PRO lunar', trasso_pro_yearly: 'PRO anual', trasso_proplus_monthly: 'PRO+ lunar', trasso_proplus_yearly: 'PRO+ anual' };
 const DEF = { billingEnabled: false, proHidden: false, referralEnabled: true, referralRewardDays: 30, referralMaxPerUser: 2,
-  referralMaxAccountAgeDays: 14, cloudMaxProjects: 10, cloudFreeProjects: 3, cloudMaxMB: 50, featColor2: false, featManhwa: false, featLowlat: false, featVector: false, featPhone: false, featAi: false, featMannequin3d: false, products: PRODUCTS };
+  referralMaxAccountAgeDays: 14, cloudMaxProjects: 10, cloudFreeProjects: 3, cloudMaxMB: 50, featColor2: false, featManhwa: false, featLowlat: false, featVector: false, featPhone: false, featAi: false, featMannequin3d: false, featPlaces3d: false, products: PRODUCTS };
 let cfg = { ...DEF };
 
 const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : (typeof t === 'number' ? t : 0));
@@ -1332,7 +1335,7 @@ function renderMoney(m) {
 
 /* ---------- setări (config/app) ---------- */
 const CF = [['refOn', 'referralEnabled'], ['refDays', 'referralRewardDays', 0, 365], ['refMax', 'referralMaxPerUser', 0, 50],
-  ['refAge', 'referralMaxAccountAgeDays', 1, 90], ['cMax', 'cloudMaxProjects', 0, 200], ['cFree', 'cloudFreeProjects', 0, 200], ['cMB', 'cloudMaxMB', 1, 100], ['fColor', 'featColor2'], ['fManhwa', 'featManhwa'], ['fLowlat', 'featLowlat'], ['fVector', 'featVector'], ['fPhone', 'featPhone'], ['fAi', 'featAi'], ['fMan3d', 'featMannequin3d']];
+  ['refAge', 'referralMaxAccountAgeDays', 1, 90], ['cMax', 'cloudMaxProjects', 0, 200], ['cFree', 'cloudFreeProjects', 0, 200], ['cMB', 'cloudMaxMB', 1, 100], ['fColor', 'featColor2'], ['fManhwa', 'featManhwa'], ['fLowlat', 'featLowlat'], ['fVector', 'featVector'], ['fPhone', 'featPhone'], ['fAi', 'featAi'], ['fMan3d', 'featMannequin3d'], ['fPlaces', 'featPlaces3d']];
 const formVals = () => Object.fromEntries(CF.map(([id, k, min, max]) => [k, $(id).type === 'checkbox' ? $(id).checked : Math.max(min, Math.min(max, parseInt($(id).value, 10) || 0))]));
 const cfgVals = () => Object.fromEntries(CF.map(([, k]) => [k, k === 'referralEnabled' ? cfg[k] !== false : (k.startsWith('feat') ? cfg[k] === true : cfg[k])]));
 const isDirty = () => JSON.stringify(formVals()) !== JSON.stringify(cfgVals());
@@ -1357,7 +1360,7 @@ function show() {
 }
 $('cfgForm').addEventListener('input', () => { $('saveBar').hidden = !isDirty(); });
 /* testeri: config/app.beta = { uid: ['manhwa', 'color2'] } (după uid, nu după email: config/app e citit de toată lumea) */
-const FEATN = { color2: 'Colorare', manhwa: 'Mod Manhwa', lowlat: 'Latență mică', vector: 'Straturi vector', phone: 'Telefon', ai: 'Unelte inteligente', mannequin3d: 'Manechin 3D' };
+const FEATN = { color2: 'Colorare', manhwa: 'Mod Manhwa', lowlat: 'Latență mică', vector: 'Straturi vector', phone: 'Telefon', ai: 'Unelte inteligente', mannequin3d: 'Manechin 3D', places3d: 'Locuri 3D' };
 function renderTesters() {
   const box = $('tList'); if (!box) return;
   const beta = (cfg.beta && typeof cfg.beta === 'object') ? cfg.beta : {};
@@ -1379,7 +1382,7 @@ $('tAdd').onclick = async () => {
   if (!v) { toast('Scrie emailul contului.', true); return; }
   const u = USERS.find((x) => (x.email || '').toLowerCase() === v);
   if (!u) { toast(USERS.length ? 'Nu găsesc contul. Persoana trebuie să se conecteze o dată în Trasso.' : 'Lista de conturi nu s-a încărcat încă.', true); return; }
-  const fs = [['tColor', 'color2'], ['tManhwa', 'manhwa'], ['tLowlat', 'lowlat'], ['tVector', 'vector'], ['tPhone', 'phone'], ['tAi', 'ai'], ['tMan3d', 'mannequin3d']].filter(([id]) => $(id).checked).map(([, f]) => f);
+  const fs = [['tColor', 'color2'], ['tManhwa', 'manhwa'], ['tLowlat', 'lowlat'], ['tVector', 'vector'], ['tPhone', 'phone'], ['tAi', 'ai'], ['tMan3d', 'mannequin3d'], ['tPlaces', 'places3d']].filter(([id]) => $(id).checked).map(([, f]) => f);
   if (!fs.length) { toast('Bifează cel puțin o funcție.', true); return; }
   if (!u.__id) { toast('Contul nu are cod încă. Reîncarcă pagina și încearcă din nou.', true); return; }
   const b = betaNow(); delete b.undefined; b[u.__id] = Array.from(new Set([...(b[u.__id] || []), ...fs]));
@@ -1411,17 +1414,22 @@ $('tList').addEventListener('click', async (e) => {
 })();
 $('cfgForm').addEventListener('submit', (e) => e.preventDefault());
 $('btnDiscard').onclick = () => fillForm();
+/* Regulile Firestore refuză câmpurile pe care nu le cunosc, iar atunci nu se mai salvează nimic. Un comutator nou se trimite
+   doar când e pornit, deci restul setărilor merg și înainte să-l adaugi în reguli. */
+const NEWF = ['featPlaces3d'];
+const known = (o) => { NEWF.forEach((k) => { if (o[k] !== true) delete o[k]; }); return o; };
+const whyNot = (e) => (e.code === 'permission-denied' && $('fPlaces').checked ? 'în Firebase › Firestore › Rules adaugă featPlaces3d lângă featMannequin3d, apoi încearcă din nou. Până atunci folosește lista de testeri.' : e.code);
 async function write(extra) {
   const next = { ...DEF, ...cfg, ...formVals(), products: PRODUCTS, ...extra, updatedAt: F.serverTimestamp() };
   delete next.note;
-  await F.setDoc(cfgRef, next);
+  await F.setDoc(cfgRef, known(next));
 }
 $('btnSave').onclick = async () => {
   const bad = CF.find(([id]) => $(id).type === 'number' && !$(id).checkValidity());
   if (bad) { toast('O valoare e în afara limitelor. Am corectat-o la cea mai apropiată permisă.', true); }
   $('btnSave').disabled = true;
   try { await write({}); $('saveBar').hidden = true; fillForm(); toast('Setări salvate.'); }
-  catch (e) { toast('Nu am putut salva: ' + e.code, true); }
+  catch (e) { toast('Nu am putut salva: ' + whyNot(e), true); }
   finally { $('btnSave').disabled = false; }
 };
 window.addEventListener('beforeunload', (e) => { if (!$('saveBar').hidden) { e.preventDefault(); e.returnValue = ''; } });
@@ -1434,7 +1442,7 @@ $('btnBilling').onclick = async () => {
   try {
     // salvează doar starea abonamentelor; restul setărilor rămân cum sunt în cloud
     const keep = Object.fromEntries(CF.map(([, k]) => [k, cfgVals()[k]]));
-    await F.setDoc(cfgRef, { ...DEF, ...cfg, ...keep, products: PRODUCTS, billingEnabled: turnOn, updatedAt: F.serverTimestamp() });
+    await F.setDoc(cfgRef, known({ ...DEF, ...cfg, ...keep, products: PRODUCTS, billingEnabled: turnOn, updatedAt: F.serverTimestamp() }));
     toast(turnOn ? 'Abonamentele sunt pornite.' : 'Abonamentele sunt oprite.');
   } catch (e) { toast('Nu am putut schimba: ' + e.code, true); }
 };
@@ -1447,7 +1455,7 @@ $('proHidden').onchange = async () => {
   if (!okd) { $('proHidden').checked = !hide; return; }
   try {
     const keep = Object.fromEntries(CF.map(([, k]) => [k, cfgVals()[k]]));
-    await F.setDoc(cfgRef, { ...DEF, ...cfg, ...keep, products: PRODUCTS, proHidden: hide, updatedAt: F.serverTimestamp() });
+    await F.setDoc(cfgRef, known({ ...DEF, ...cfg, ...keep, products: PRODUCTS, proHidden: hide, updatedAt: F.serverTimestamp() }));
     toast(hide ? 'PRO și PRO+ sunt ascunse. Aplicația le scoate la următoarea pornire.' : 'PRO și PRO+ sunt din nou gratuite pentru toți.');
   } catch (e) { $('proHidden').checked = !hide; toast('Nu am putut schimba: ' + e.code, true); }
 };
