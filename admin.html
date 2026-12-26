@@ -541,7 +541,7 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
             <button class="btn" id="btnBilling"></button>
           </div>
           <label id="hideRow" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 4px"><input type="checkbox" id="proHidden" style="margin-top:3px">
-            <span><b>Ascunde PRO și PRO+ cât abonamentele sunt oprite</b><br><span class="mut small">Pentru lansarea fără PFA: Animația, Marionetele, Filmul, Fundalul rapid, materialele PRO și ecranul cu planuri nu apar deloc în aplicația din Play. Salvarea în cloud rămâne gratuită. Conturile cărora le dai PRO / PRO+ de aici le văd în continuare (testeri, contul de verificare Google). Debifat = totul gratuit pentru toți, ca până acum.</span></span></label>
+            <span><b>Coming soon: PRO și PRO+ vizibile, dar blocate, cât abonamentele sunt oprite</b><br><span class="mut small">Pentru lansarea fără PFA: Animația, Marionetele, Filmul, Fundalul rapid, materialele PRO, Creatorul de lumi și ecranul cu planuri se văd în aplicația din Play cu badge PRO / PRO+ și lacăt, iar la apăsare spun „vine în curând”. Salvarea în cloud rămâne gratuită. Conturile cărora le dai PRO / PRO+ de aici le folosesc în continuare (testeri, contul de verificare Google). Debifat = totul gratuit pentru toți, ca până acum. Cele trei stări: debifat = „Gratuit pentru toți”, bifat = „Coming soon (vizibil, blocat)”, iar butonul de mai sus pornește „Abonamentele”.</span></span></label>
           <details><summary>Când le pornești</summary>
             <p class="mut">Cât timp sunt oprite, PRO și PRO+ sunt gratuite pentru toți. Când le pornești, zilele PRO+ din invitații încep să curgă. Pornește-le după ce ai PFA-ul și cele 4 abonamente sunt active în Google Play:</p>
             <div class="pids" style="margin-top:8px"><code>trasso_pro_monthly</code><code>trasso_pro_yearly</code><code>trasso_proplus_monthly</code><code>trasso_proplus_yearly</code></div>
@@ -564,7 +564,7 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
             <h2>Salvare în cloud</h2>
             <div class="fields">
               <label class="field"><span>Desene pentru fiecare utilizator cu PRO</span><input type="number" id="cMax" min="0" max="200" required></label>
-              <label class="field"><span>Desene fără PRO (aplicația nativă, cu PRO ascuns sau cu abonamentele pornite)</span><input type="number" id="cFree" min="0" max="200" required></label>
+              <label class="field"><span>Desene fără PRO (aplicația nativă, în modul Coming soon sau cu abonamentele pornite)</span><input type="number" id="cFree" min="0" max="200" required></label>
               <label class="field"><span>Mărimea maximă a unui desen</span><span class="unit"><input type="number" id="cMB" min="1" max="100" required>MB</span></label>
             </div>
           </div>
@@ -586,7 +586,7 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
                 <label class="sw"><span class="sr">Unelte inteligente pornite pentru toți</span><input type="checkbox" id="fAi"><span></span></label></div>
               <div class="panel-h"><div><b>Manechin 3D (aplicația Android, PRO)</b><p class="mut small">Manechinul cu volum, cu ipostaze gata făcute, înlocuiește manechinul plat.</p></div>
                 <label class="sw"><span class="sr">Manechin 3D pornit pentru toți</span><input type="checkbox" id="fMan3d"><span></span></label></div>
-              <div class="panel-h"><div><b>Creator de lumi (aplicația Android, PRO+)</b><p class="mut small">Constructorul de orașe, camere și hărți: pui locul într-un panou, din orice unghi, și îi schimbi unghiul mai târziu. Fără PRO+ apare cu lacăt; în modul „Ascuns” nu apare deloc.</p></div>
+              <div class="panel-h"><div><b>Creator de lumi (aplicația Android, PRO+)</b><p class="mut small">Constructorul de orașe, camere și hărți: pui locul într-un panou, din orice unghi, și îi schimbi unghiul mai târziu. Fără PRO+ apare cu lacăt; în modul „Coming soon” se vede, dar la apăsare spune „vine în curând”.</p></div>
                 <label class="sw"><span class="sr">Creator de lumi pornite pentru toți</span><input type="checkbox" id="fPlaces"><span></span></label></div>
             </div>
           </div>
@@ -973,8 +973,8 @@ function renderBilling() {
   $$('[data-state]').forEach((p) => {
     p.className = 'state ' + (on ? 'on' : 'off');
     const hid = !on && cfg.proHidden === true;
-    p.innerHTML = `<span class="dot"></span>${on ? 'Abonamente pornite' : hid ? 'PRO ascuns' : 'Totul gratuit'}`;
-    p.title = on ? 'Funcțiile PRO cer abonament prin Google Play.' : hid ? 'Abonamentele sunt oprite și PRO / PRO+ nu apar în aplicația nativă.' : 'Abonamentele sunt oprite: PRO și PRO+ sunt gratuite pentru toți.';
+    p.innerHTML = `<span class="dot"></span>${on ? 'Abonamente pornite' : hid ? 'Coming soon' : 'Totul gratuit'}`;
+    p.title = on ? 'Funcțiile PRO cer abonament prin Google Play.' : hid ? 'Abonamentele sunt oprite: PRO / PRO+ se văd în aplicația nativă, dar sunt blocate („vine în curând”).' : 'Abonamentele sunt oprite: PRO și PRO+ sunt gratuite pentru toți.';
   });
 }
 function renderChart() {
@@ -1347,8 +1347,8 @@ function fillForm() {
 function show() {
   const on = cfg.billingEnabled === true;
   const hid = !on && cfg.proHidden === true;
-  $('billState').textContent = on ? 'Pornite' : hid ? 'Oprite, PRO și PRO+ ascunse' : 'Oprite, totul e gratuit';
-  $('billSub').textContent = on ? 'Utilizatorii plătesc prin Google Play.' : hid ? 'Aplicația arată doar uneltele gratuite; PRO apare ca noutate când pornești abonamentele.' : 'Perioada de lansare: PRO și PRO+ sunt gratuite pentru toți.';
+  $('billState').textContent = on ? 'Pornite' : hid ? 'Oprite, PRO și PRO+ în Coming soon' : 'Oprite, totul e gratuit';
+  $('billSub').textContent = on ? 'Utilizatorii plătesc prin Google Play.' : hid ? 'PRO și PRO+ se văd cu lacăt în aplicație și spun „vine în curând”; se deschid când pornești abonamentele.' : 'Perioada de lansare: PRO și PRO+ sunt gratuite pentru toți.';
   $('proHidden').checked = cfg.proHidden === true;
   $('hideRow').hidden = on;
   $('btnBilling').textContent = on ? 'Oprește abonamentele' : 'Pornește abonamentele';
@@ -1450,13 +1450,13 @@ $('btnBilling').onclick = async () => {
 $('proHidden').onchange = async () => {
   const hide = $('proHidden').checked;
   const okd = await ask(hide
-    ? { title: 'Ascunzi PRO și PRO+?', body: 'În aplicația nativă dispar Animația, Marionetele, Filmul, Fundalul rapid, materialele PRO și planurile. Desenele și animațiile existente nu se pierd. Conturile cu PRO dat din consolă le văd în continuare.', ok: 'Ascunde' }
+    ? { title: 'Treci PRO și PRO+ în Coming soon?', body: 'În aplicația nativă Animația, Marionetele, Filmul, Fundalul rapid, materialele PRO, Creatorul de lumi și planurile rămân vizibile cu lacăt, dar la apăsare spun „vine în curând”. Desenele și animațiile existente nu se pierd. Conturile cu PRO dat din consolă le folosesc în continuare.', ok: 'Coming soon' }
     : { title: 'Arăți PRO și PRO+ gratuit?', body: 'Toată lumea primește PRO și PRO+ gratuit, ca în testul închis.', ok: 'Arată gratuit' });
   if (!okd) { $('proHidden').checked = !hide; return; }
   try {
     const keep = Object.fromEntries(CF.map(([, k]) => [k, cfgVals()[k]]));
     await F.setDoc(cfgRef, known({ ...DEF, ...cfg, ...keep, products: PRODUCTS, proHidden: hide, updatedAt: F.serverTimestamp() }));
-    toast(hide ? 'PRO și PRO+ sunt ascunse. Aplicația le scoate la următoarea pornire.' : 'PRO și PRO+ sunt din nou gratuite pentru toți.');
+    toast(hide ? 'PRO și PRO+ sunt în Coming soon: vizibile, dar blocate. Aplicația aplică schimbarea la următoarea pornire.' : 'PRO și PRO+ sunt din nou gratuite pentru toți.');
   } catch (e) { $('proHidden').checked = !hide; toast('Nu am putut schimba: ' + e.code, true); }
 };
 
