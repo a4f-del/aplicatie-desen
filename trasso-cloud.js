@@ -49,6 +49,23 @@ function save() {
   if (OPEN) render();
 }
 const toMs = (t) => (t && t.toMillis ? t.toMillis() : 0);
+/* perioada gratuită din admin (config/app: freeFrom / freeUntil, epoch millis): până când e activă, sau 0 */
+const freeUntilMs = () => {
+  const c = state.cfg || {}, now = Date.now();
+  if (c.billingEnabled === true) return 0; // billing câștigă peste perioadă, ca pe Android
+  return c.freeFrom && c.freeUntil && c.freeUntil >= c.freeFrom && now >= c.freeFrom && now <= c.freeUntil ? c.freeUntil : 0;
+};
+/* zile rămase până la ultima zi gratuită, convenția Android: 30 pe 28 dec pentru perioada
+   până pe 27 ian, 1 în ziua dinainte, 0 în ultima zi („azi e ultima zi”) */
+const freeLeftText = (until) => {
+  const day = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const n = Math.round((day(until) - day(Date.now())) / 864e5);
+  if (n <= 0) return T('azi e ultima zi', 'today is the last day');
+  if (n === 1) return T('mai e o zi', '1 day left');
+  // româna pune „de” de la 20 în sus, mai puțin numerele terminate în 01–19
+  const ro = n >= 20 && !(n % 100 >= 1 && n % 100 <= 19) ? `mai sunt ${n} de zile` : `mai sunt ${n} zile`;
+  return T(ro, `${n} days left`);
+};
 
 /* ---------- comutatoarele (config/app) ---------- */
 F.onSnapshot(F.doc(db, 'config/app'), (s) => {
@@ -60,6 +77,8 @@ F.onSnapshot(F.doc(db, 'config/app'), (s) => {
     referralMaxPerUser: d.referralMaxPerUser ?? 2,
     cloudMaxProjects: d.cloudMaxProjects ?? 10,
     cloudMaxMB: d.cloudMaxMB ?? 50,
+    freeFrom: typeof d.freeFrom === 'number' ? d.freeFrom : null,
+    freeUntil: typeof d.freeUntil === 'number' ? d.freeUntil : null,
     featColor2: d.featColor2 === true,
     featManhwa: d.featManhwa === true,
     beta: d.beta && typeof d.beta === 'object' ? d.beta : {},
@@ -372,6 +391,9 @@ function renderPlans() {
     return;
   }
   const D = DETAILS || {};
+  const freeU = freeUntilMs();
+  if (freeU) note(b, T(`🎉 PRO și PRO+ gratuite până pe ${fmtDate(freeU)} inclusiv · ${freeLeftText(freeU)} — nu ai nevoie de abonament acum.`,
+    `🎉 PRO and PRO+ free until ${fmtDate(freeU)} inclusive · ${freeLeftText(freeU)} — you don't need a subscription right now.`));
   /* lunar / anual */
   const sw = row(b); sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', T('Perioada', 'Billing period'));
   [['m', T('Lunar', 'Monthly')], ['y', T('Anual · −25%', 'Yearly · −25%')]].forEach(([k, t]) => {
@@ -396,7 +418,7 @@ function renderPlans() {
     FEAT[tier].forEach((f) => ul.appendChild(E('li', null, T(f[0], f[1])))); c.appendChild(ul);
     const active = (tier === 'proplus' ? e.proplus : e.pro) > now;
     if (active) note(c, T('✓ Activ pe contul tău', '✓ Active on your account'));
-    else if (d) row(c).appendChild(B(td ? T('Încearcă gratuit', 'Start free trial') : T('Abonează-te', 'Subscribe'), () => buy(plan), 'pri'));
+    else if (d && !freeU) row(c).appendChild(B(td ? T('Încearcă gratuit', 'Start free trial') : T('Abonează-te', 'Subscribe'), () => buy(plan), 'pri'));
   });
   if (DGS === null) {
     note(b, T('Abonamentele se cumpără din aplicația Trasso instalată din Google Play.', 'Subscriptions are bought in the Trasso app installed from Google Play.'));
@@ -452,7 +474,11 @@ function render() {
   const s1 = sec(state.name || state.email || T('Contul tău', 'Your account'));
   if (state.email) note(s1, state.email);
   const now = Date.now(), e = state.ent || {};
-  if (!cfg.billingEnabled) {
+  const freeU = freeUntilMs();
+  if (freeU) {
+    note(s1, T(`🎉 PRO și PRO+ gratuite până pe ${fmtDate(freeU)} inclusiv · ${freeLeftText(freeU)} — deblocate pentru toată lumea.`,
+      `🎉 PRO and PRO+ free until ${fmtDate(freeU)} inclusive · ${freeLeftText(freeU)} — unlocked for everyone.`));
+  } else if (!cfg.billingEnabled) {
     note(s1, T('⭐ Acum PRO și PRO+ sunt gratuite pentru toată lumea.', '⭐ PRO and PRO+ are free for everyone right now.'));
   } else if ((e.proplus || 0) > now) {
     note(s1, T(`⭐ PRO+ activ până pe ${fmtDate(e.proplus)}.`, `⭐ PRO+ active until ${fmtDate(e.proplus)}.`));
@@ -461,7 +487,7 @@ function render() {
   } else {
     note(s1, T('Nu ai un abonament activ.', "You don't have an active subscription."));
   }
-  if (cfg.billingEnabled) {
+  if (cfg.billingEnabled && !freeU) {
     const r1 = row(s1);
     r1.appendChild(B(T('Vezi planurile', 'See plans'), () => { closeAcc(); openPlans('pro'); }, 'pri'));
     r1.appendChild(B(T('Verifică abonamentul', 'Check subscription'), () => restore(true)));

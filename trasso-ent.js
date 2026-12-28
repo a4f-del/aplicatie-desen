@@ -1,16 +1,31 @@
 /* Trasso – drepturi PRO / PRO+ (sincron, merge și offline).
    Se încarcă ÎNAINTEA scriptului principal din index.html.
    Citește ultima stare salvată de trasso-cloud.js. Cât timp butonul „Abonamente active”
-   e oprit (billingEnabled = false), totul e gratuit, exact ca PRO_LAUNCH_FREE de acum. */
+   e oprit (billingEnabled = false), totul e gratuit, exact ca PRO_LAUNCH_FREE de acum.
+   La fel cât e activă perioada gratuită din admin (config/app: freeFrom / freeUntil,
+   epoch millis): PRO și PRO+ deblocate cât abonamentele sunt oprite; la expirare revine
+   automat. Billing câștigă, ca pe Android: cu abonamentele pornite perioada nu mai
+   deblochează nimic, ca pornirea lor să nu lase din greșeală PRO / PRO+ gratuite. */
 (function () {
   var KEY = 'trasso-cloud-v1';
   function load() {
     try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; }
   }
+  function freeActive(cfg, now) {
+    var f = +cfg.freeFrom || 0, u = +cfg.freeUntil || 0;
+    return f > 0 && u >= f && now >= f && now <= u;
+  }
+  /* până când e activă perioada gratuită (epoch millis), sau 0 dacă nu e activă;
+     cu abonamentele pornite întoarce 0, billing câștigă peste perioadă, ca pe Android */
+  window.trFree = function () {
+    var cfg = load().cfg || {}, now = Date.now();
+    if (cfg.billingEnabled === true) return 0;
+    return freeActive(cfg, now) ? +cfg.freeUntil : 0;
+  };
   /* tier: 'pro' sau 'proplus'. PRO+ include PRO. */
   window.trEnt = function (tier) {
     var s = load(), cfg = s.cfg;
-    if (!cfg || cfg.billingEnabled !== true) return true; // perioada gratuită (sau nu știm încă)
+    if (!cfg || cfg.billingEnabled !== true) return true; // abonamente oprite (sau nu știm încă): totul gratuit
     var e = s.ent || {}, now = Date.now();
     var pp = +e.proplus || 0, p = Math.max(+e.pro || 0, pp);
     return tier === 'proplus' ? pp > now : p > now;
