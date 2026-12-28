@@ -549,8 +549,8 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
         </div>
 
         <div class="panel">
-          <div class="panel-h"><div><h2>Perioadă gratuită pentru toată lumea</h2>
-            <p class="mut small">Cât perioada e activă, totul e gratuit în aplicație pentru toți — PRO și PRO+ deblocate — indiferent de „Coming soon” sau de abonamente. Când se termină, revine automat starea de dinainte (Coming soon / abonamente), fără să faci nimic. Datele de mai jos sunt doar o sugestie: nimic nu se scrie până apeși „Salvează perioada”.</p></div></div>
+          <div class="panel-h"><div><h2>Perioadă gratuită PRO și PRO+</h2>
+            <p class="mut small">Cât perioada e activă, PRO și PRO+ sunt gratuite pentru toți, indiferent de „Coming soon”. Aplicația rămâne gratuită mereu; perioada deblochează doar funcțiile PRO și PRO+. Dacă pornești abonamentele, ele câștigă: perioada nu mai deblochează nimic. Când se termină, revine automat starea de dinainte (Coming soon / abonamente), fără să faci nimic. Datele de mai jos sunt doar o sugestie: nimic nu se scrie până apeși „Salvează perioada”.</p></div></div>
           <p class="result" id="freeState" role="status"></p>
           <div class="fields">
             <label class="field"><span>Începe la</span><input type="date" id="freeFrom"></label>
@@ -1364,7 +1364,7 @@ function show() {
   $('billState').textContent = on ? 'Pornite' : hid ? 'Oprite, PRO și PRO+ în Coming soon' : 'Oprite, totul e gratuit';
   $('billSub').textContent = on ? 'Utilizatorii plătesc prin Google Play.' : hid ? 'PRO și PRO+ se văd cu lacăt în aplicație și spun „vine în curând”; se deschid când pornești abonamentele.' : 'Perioada de lansare: PRO și PRO+ sunt gratuite pentru toți.';
   const freeU = freeActiveUntil();
-  if (freeU) $('billSub').textContent = `Perioada gratuită e activă până pe ${fmtDay(freeU)} inclusiv: totul e deblocat pentru toți, indiferent de starea de mai sus. După aceea revine automat starea de dinainte.`;
+  if (freeU) $('billSub').textContent = `Perioada gratuită PRO și PRO+ e activă până pe ${fmtDay(freeU)} inclusiv: PRO și PRO+ sunt deblocate pentru toți. După aceea revine automat starea de dinainte.`;
   renderFree();
   $('proHidden').checked = cfg.proHidden === true;
   $('hideRow').hidden = on;
@@ -1451,6 +1451,7 @@ let freeDirty = false;
 const freeMs = (v) => { const n = Number(v); return isFinite(n) && n > 0 ? n : null; };
 function fmtDay(ms) { return new Date(ms).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' }); }
 function freeActiveUntil() {
+  if (cfg.billingEnabled === true) return 0; // billing câștigă peste perioadă, ca pe Android și web
   const f = freeMs(cfg.freeFrom), u = freeMs(cfg.freeUntil), now = Date.now();
   return f && u && u >= f && now >= f && now <= u ? u : 0;
 }
@@ -1463,9 +1464,11 @@ function renderFree() {
   const f = freeMs(cfg.freeFrom), u = freeMs(cfg.freeUntil), now = Date.now();
   if (f && u && u >= f) {
     st.textContent = now < f
-      ? `⏳ Programată: totul gratuit de pe ${fmtDay(f)} până pe ${fmtDay(u)} inclusiv.`
+      ? `⏳ Programată: PRO și PRO+ gratuite de pe ${fmtDay(f)} până pe ${fmtDay(u)} inclusiv.`
       : now <= u
-        ? `✅ Activă acum: totul e gratuit până pe ${fmtDay(u)} inclusiv. După aceea revine automat starea de dinainte.`
+        ? cfg.billingEnabled === true
+          ? `✅ Activă până pe ${fmtDay(u)} inclusiv, dar abonamentele sunt pornite și câștigă: perioada nu deblochează nimic cât timp ele rulează.`
+          : `✅ Activă acum: PRO și PRO+ gratuite până pe ${fmtDay(u)} inclusiv. După aceea revine automat starea de dinainte.`
         : `⌛ Expirată pe ${fmtDay(u)}. Aplicația a revenit automat la starea de dinainte. Poți seta o perioadă nouă sau o poți șterge.`;
   } else if (f || u) {
     st.textContent = '⚠️ Perioada din config e incompletă (lipsește începutul sau sfârșitul), deci nu are efect. Salvează ambele date sau șterge perioada.';
@@ -1500,12 +1503,12 @@ $('btnFreeSave').onclick = async () => {
   try {
     await writeFree({ freeFrom: f, freeUntil: u });
     freeDirty = false;
-    toast(`Perioadă gratuită salvată: totul gratuit de pe ${fmtDay(f)} până pe ${fmtDay(u)} inclusiv. Aplicația o aplică la următoarea pornire.`);
+    toast(`Perioadă gratuită salvată: PRO și PRO+ gratuite de pe ${fmtDay(f)} până pe ${fmtDay(u)} inclusiv. Aplicația o aplică la următoarea pornire.`);
   } catch (e) { toast('Nu am putut salva perioada: ' + freeWhyNot(e), true); }
   finally { $('btnFreeSave').disabled = false; }
 };
 $('btnFreeClear').onclick = async () => {
-  const okd = await ask({ title: 'Ștergi perioada gratuită?', body: 'Totul gratuit se oprește imediat și revine starea de dinainte (Coming soon / abonamente), la următoarea pornire a aplicației.', ok: 'Șterge perioada', danger: true });
+  const okd = await ask({ title: 'Ștergi perioada gratuită?', body: 'PRO și PRO+ gratuite se opresc imediat și revine starea de dinainte (Coming soon / abonamente), la următoarea pornire a aplicației.', ok: 'Șterge perioada', danger: true });
   if (!okd) return;
   $('btnFreeClear').disabled = true;
   try {

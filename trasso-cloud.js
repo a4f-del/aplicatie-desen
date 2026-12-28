@@ -52,14 +52,19 @@ const toMs = (t) => (t && t.toMillis ? t.toMillis() : 0);
 /* perioada gratuită din admin (config/app: freeFrom / freeUntil, epoch millis): până când e activă, sau 0 */
 const freeUntilMs = () => {
   const c = state.cfg || {}, now = Date.now();
+  if (c.billingEnabled === true) return 0; // billing câștigă peste perioadă, ca pe Android
   return c.freeFrom && c.freeUntil && c.freeUntil >= c.freeFrom && now >= c.freeFrom && now <= c.freeUntil ? c.freeUntil : 0;
 };
-/* câte zile mai sunt, inclusiv azi, cu singular/plural corect: „încă 1 zi” / „încă 5 zile” */
+/* zile rămase până la ultima zi gratuită, convenția Android: 30 pe 28 dec pentru perioada
+   până pe 27 ian, 1 în ziua dinainte, 0 în ultima zi („azi e ultima zi”) */
 const freeLeftText = (until) => {
   const day = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-  const n = Math.round((day(until) - day(Date.now())) / 864e5) + 1;
-  return T(n === 1 ? 'încă 1 zi, inclusiv azi' : `încă ${n} zile, inclusiv azi`,
-    n === 1 ? '1 more day, including today' : `${n} more days, including today`);
+  const n = Math.round((day(until) - day(Date.now())) / 864e5);
+  if (n <= 0) return T('azi e ultima zi', 'today is the last day');
+  if (n === 1) return T('mai e o zi', '1 day left');
+  // româna pune „de” de la 20 în sus, mai puțin numerele terminate în 01–19
+  const ro = n >= 20 && !(n % 100 >= 1 && n % 100 <= 19) ? `mai sunt ${n} de zile` : `mai sunt ${n} zile`;
+  return T(ro, `${n} days left`);
 };
 
 /* ---------- comutatoarele (config/app) ---------- */
@@ -387,8 +392,8 @@ function renderPlans() {
   }
   const D = DETAILS || {};
   const freeU = freeUntilMs();
-  if (freeU) note(b, T(`🎉 Totul e gratuit până pe ${fmtDate(freeU)} inclusiv (${freeLeftText(freeU)}) — nu ai nevoie de abonament acum.`,
-    `🎉 Everything is free until ${fmtDate(freeU)} inclusive (${freeLeftText(freeU)}) — you don't need a subscription right now.`));
+  if (freeU) note(b, T(`🎉 PRO și PRO+ gratuite până pe ${fmtDate(freeU)} inclusiv · ${freeLeftText(freeU)} — nu ai nevoie de abonament acum.`,
+    `🎉 PRO and PRO+ free until ${fmtDate(freeU)} inclusive · ${freeLeftText(freeU)} — you don't need a subscription right now.`));
   /* lunar / anual */
   const sw = row(b); sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', T('Perioada', 'Billing period'));
   [['m', T('Lunar', 'Monthly')], ['y', T('Anual · −25%', 'Yearly · −25%')]].forEach(([k, t]) => {
@@ -471,8 +476,8 @@ function render() {
   const now = Date.now(), e = state.ent || {};
   const freeU = freeUntilMs();
   if (freeU) {
-    note(s1, T(`🎉 Totul e gratuit până pe ${fmtDate(freeU)} inclusiv (${freeLeftText(freeU)}) — PRO și PRO+ deblocate pentru toată lumea.`,
-      `🎉 Everything is free until ${fmtDate(freeU)} inclusive (${freeLeftText(freeU)}) — PRO and PRO+ unlocked for everyone.`));
+    note(s1, T(`🎉 PRO și PRO+ gratuite până pe ${fmtDate(freeU)} inclusiv · ${freeLeftText(freeU)} — deblocate pentru toată lumea.`,
+      `🎉 PRO and PRO+ free until ${fmtDate(freeU)} inclusive · ${freeLeftText(freeU)} — unlocked for everyone.`));
   } else if (!cfg.billingEnabled) {
     note(s1, T('⭐ Acum PRO și PRO+ sunt gratuite pentru toată lumea.', '⭐ PRO and PRO+ are free for everyone right now.'));
   } else if ((e.proplus || 0) > now) {
