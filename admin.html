@@ -172,6 +172,21 @@ section.view { display: grid; gap: 20px; align-content: start; }
 .opens .facts { display: flex; gap: 6px 18px; flex-wrap: wrap; color: var(--ink-2); font-size: 13.5px; margin: 0; }
 .opens .facts b { color: var(--ink); font-weight: 600; }
 @media (max-width: 760px) { .opens .stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+/* „Unde stă lumea”: bare orizontale cu timpul pe secțiuni */
+.sec-bars { display: grid; }
+.sec-row { display: grid; grid-template-columns: 132px minmax(60px,1fr) auto; gap: 6px 14px; align-items: center; padding: 8px 0; }
+.sec-row + .sec-row { border-top: 1px solid var(--line-soft); }
+.sec-lab { font-weight: 500; }
+.sec-track { height: 12px; border-radius: 6px; background: var(--raised); overflow: hidden; }
+.sec-track i { display: block; height: 100%; border-radius: 6px; background: var(--beige); }
+.sec-num { text-align: right; font-variant-numeric: tabular-nums; }
+.sec-num b { font: 700 15px/1.3 var(--display); }
+.sec-num .pct { color: var(--ink-2); font-size: 13px; }
+.sec-num small { display: block; color: var(--ink-3); font-size: 12.5px; }
+@media (max-width: 640px) {
+  .sec-row { grid-template-columns: minmax(0,1fr) auto; }
+  .sec-track { grid-column: 1 / -1; order: 3; }
+}
 .watch { list-style: none; margin: 0; padding: 0; display: grid; }
 .watch li + li { border-top: 1px solid var(--line-soft); }
 .watch button { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 4px; background: transparent; border: 0; text-align: left; cursor: pointer; border-radius: 6px; }
@@ -430,6 +445,17 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
             <div class="panel-h"><h2>Dispozitive pe zi</h2><span class="legend"><span><i style="background:var(--beige)"></i>fără cont</span><span><i style="background:currentColor;opacity:.4"></i>cu cont</span></span></div>
             <svg id="opensChart" class="chart" role="img" aria-label="Dispozitive care au deschis Trasso pe zi, ultimele 30 de zile"></svg>
             <p class="facts" id="opensFacts"></p>
+          </div>
+          <div class="panel">
+            <div class="panel-h"><h2>Unde stă lumea</h2>
+              <div class="seg" role="group" aria-label="Perioadă" id="secRange">
+                <button data-sec-days="7" aria-pressed="true">7 zile</button>
+                <button data-sec-days="30" aria-pressed="false">30 de zile</button>
+              </div>
+            </div>
+            <p class="facts" id="secFacts"></p>
+            <div class="sec-bars" id="secBars"></div>
+            <p class="mut small">Timp total petrecut în fiecare secțiune a aplicației. Agregate anonime, fără ID de dispozitiv; cine oprește statisticile în aplicație nu e numărat.</p>
           </div>
         </div>
         <div class="toolbar">
@@ -1093,7 +1119,74 @@ function renderOpens() {
     f.push(`Ecran: <b>tabletă</b> ${nf(month.tablet)}, <b>telefon</b> ${nf(month.phone)}`);
   }
   $('opensFacts').innerHTML = err ? '' : f.map((x) => `<span>${x}</span>`).join('');
+  renderSections();
 }
+
+/* „Unde stă lumea”: timpul pe secțiuni, din aceleași documente zilnice d-YYYY-MM-DD.
+   Androidul adaugă sec_<secțiune> (secunde totale) și ses_<secțiune> (intrări în secțiune);
+   aici doar citim STATS deja încărcat, fără citiri Firestore suplimentare. */
+const SECTIONS = [['home', 'Acasă'], ['editor', 'Editor'], ['animation', 'Animație'], ['library', 'Bibliotecă'], ['world', 'Creator de lumi'], ['scene3d', 'Scena 3D'], ['settings', 'Setări']];
+let SEC_DAYS = 7;
+function fmtDur(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  if (s < 60) return s + ' s';
+  const m = Math.floor(s / 60), r = s % 60;
+  if (m < 10 && r) return m + ' min ' + r + ' s';
+  if (m < 60) return Math.round(s / 60) + ' min';
+  const h = Math.floor(m / 60), rm = m % 60;
+  return rm ? h + ' h ' + rm + ' min' : h + ' h';
+}
+function renderSections() {
+  const S = STATS || {};
+  const facts = $('secFacts'), bars = $('secBars');
+  if (!facts || !bars) return;
+  if (S.__err) {
+    facts.innerHTML = '';
+    bars.innerHTML = '<p class="empty">Numerele nu s-au încărcat (vezi nota de mai sus).</p>';
+    return;
+  }
+  const rows = SECTIONS.map(([k, lab]) => ({ k, lab, sec: 0, ses: 0 }));
+  let opens = 0;
+  for (let i = 0; i < SEC_DAYS; i++) {
+    const d = S[dKey(roDate(i))] || {};
+    opens += Math.max(0, Number(d.opens) || 0);
+    rows.forEach((r) => {
+      r.sec += Math.max(0, Number(d['sec_' + r.k]) || 0);
+      r.ses += Math.max(0, Number(d['ses_' + r.k]) || 0);
+    });
+  }
+  const total = rows.reduce((a, r) => a + r.sec, 0);
+  const sessions = rows.reduce((a, r) => a + r.ses, 0);
+  if (!total && !sessions) {
+    facts.innerHTML = '';
+    bars.innerHTML = '<p class="empty">Încă nu sunt date de timp pe secțiuni. Apar după ce versiunea nouă ajunge în Play și regulile Firestore stats acceptă câmpurile sec_*/ses_*.</p>';
+    return;
+  }
+  rows.sort((a, b) => b.sec - a.sec);
+  const max = Math.max(1, rows[0].sec);
+  facts.innerHTML = [
+    `<span>Timp total, ultimele ${SEC_DAYS === 30 ? '30 de zile' : '7 zile'}: <b>${fmtDur(total)}</b></span>`,
+    `<span>Medie pe dispozitiv-zi: <b>${opens ? fmtDur(total / opens) : '–'}</b></span>`,
+    `<span>Dispozitive-zile: <b>${nf(opens)}</b></span>`,
+  ].join('');
+  bars.innerHTML = rows.map((r) => {
+    const pct = total ? r.sec / total * 100 : 0;
+    const pctTxt = (pct && pct < 10 ? pct.toFixed(1).replace('.', ',') : Math.round(pct)) + '%';
+    const w = r.sec ? Math.max(1.5, r.sec / max * 100) : 0;
+    const avg = r.ses ? '~' + fmtDur(r.sec / r.ses) + ' / sesiune' : '– / sesiune';
+    return `<div class="sec-row"><span class="sec-lab">${r.lab}</span>`
+      + `<span class="sec-track"><i style="width:${w.toFixed(1)}%"></i></span>`
+      + `<span class="sec-num"><b>${fmtDur(r.sec)}</b> <span class="pct">${pctTxt}</span>`
+      + `<small>${nf(r.ses)} ${r.ses === 1 ? 'sesiune' : 'sesiuni'} · ${avg}</small></span></div>`;
+  }).join('');
+}
+$$('#secRange button').forEach((b) => {
+  b.onclick = () => {
+    SEC_DAYS = Number(b.dataset.secDays) || 7;
+    $$('#secRange button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderSections();
+  };
+});
 
 /* ---------- lista de utilizatori ---------- */
 let FILTER = 'all', PAGE = 60, shown = 60;
