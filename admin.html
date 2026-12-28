@@ -71,7 +71,7 @@ button, select, input { font: inherit; color: var(--ink); }
 .btn.sm { min-height: 34px; padding: 5px 11px; font-size: 13.5px; }
 .btn.wide { width: 100%; }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
-input[type=number], input[type=text], input[type=email], input[type=search], select {
+input[type=number], input[type=text], input[type=email], input[type=search], input[type=date], select {
   min-height: 40px; padding: 7px 11px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--paper); }
 input:hover, select:hover { border-color: #504942; }
 input[type=number] { width: 7em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -548,6 +548,20 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
           </details>
         </div>
 
+        <div class="panel">
+          <div class="panel-h"><div><h2>Perioadă gratuită pentru toată lumea</h2>
+            <p class="mut small">Cât perioada e activă, totul e gratuit în aplicație pentru toți — PRO și PRO+ deblocate — indiferent de „Coming soon” sau de abonamente. Când se termină, revine automat starea de dinainte (Coming soon / abonamente), fără să faci nimic. Datele de mai jos sunt doar o sugestie: nimic nu se scrie până apeși „Salvează perioada”.</p></div></div>
+          <p class="result" id="freeState" role="status"></p>
+          <div class="fields">
+            <label class="field"><span>Începe la</span><input type="date" id="freeFrom"></label>
+            <label class="field"><span>Se termină la (ziua aceea e inclusă)</span><input type="date" id="freeUntil"></label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn pri sm" id="btnFreeSave" type="button">Salvează perioada</button>
+            <button class="btn ghost sm" id="btnFreeClear" type="button">Șterge perioada</button>
+          </div>
+        </div>
+
         <form class="grid2" id="cfgForm" novalidate>
           <div class="panel">
             <div class="panel-h">
@@ -713,7 +727,7 @@ const FOREVER = Date.UTC(2099, 0, 1);
 const PRODUCTS = { trasso_pro_monthly: 'pro', trasso_pro_yearly: 'pro', trasso_proplus_monthly: 'proplus', trasso_proplus_yearly: 'proplus' };
 const PNAME = { trasso_pro_monthly: 'PRO lunar', trasso_pro_yearly: 'PRO anual', trasso_proplus_monthly: 'PRO+ lunar', trasso_proplus_yearly: 'PRO+ anual' };
 const DEF = { billingEnabled: false, proHidden: false, referralEnabled: true, referralRewardDays: 30, referralMaxPerUser: 2,
-  referralMaxAccountAgeDays: 14, cloudMaxProjects: 10, cloudFreeProjects: 3, cloudMaxMB: 50, featColor2: false, featManhwa: false, featLowlat: false, featVector: false, featPhone: false, featAi: false, featMannequin3d: false, featPlaces3d: false, products: PRODUCTS };
+  referralMaxAccountAgeDays: 14, cloudMaxProjects: 10, cloudFreeProjects: 3, cloudMaxMB: 50, featColor2: false, featManhwa: false, featLowlat: false, featVector: false, featPhone: false, featAi: false, featMannequin3d: false, featPlaces3d: false, freeFrom: null, freeUntil: null, products: PRODUCTS };
 let cfg = { ...DEF };
 
 const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : (typeof t === 'number' ? t : 0));
@@ -1349,6 +1363,9 @@ function show() {
   const hid = !on && cfg.proHidden === true;
   $('billState').textContent = on ? 'Pornite' : hid ? 'Oprite, PRO și PRO+ în Coming soon' : 'Oprite, totul e gratuit';
   $('billSub').textContent = on ? 'Utilizatorii plătesc prin Google Play.' : hid ? 'PRO și PRO+ se văd cu lacăt în aplicație și spun „vine în curând”; se deschid când pornești abonamentele.' : 'Perioada de lansare: PRO și PRO+ sunt gratuite pentru toți.';
+  const freeU = freeActiveUntil();
+  if (freeU) $('billSub').textContent = `Perioada gratuită e activă până pe ${fmtDay(freeU)} inclusiv: totul e deblocat pentru toți, indiferent de starea de mai sus. După aceea revine automat starea de dinainte.`;
+  renderFree();
   $('proHidden').checked = cfg.proHidden === true;
   $('hideRow').hidden = on;
   $('btnBilling').textContent = on ? 'Oprește abonamentele' : 'Pornește abonamentele';
@@ -1417,13 +1434,87 @@ $('btnDiscard').onclick = () => fillForm();
 /* Regulile Firestore refuză câmpurile pe care nu le cunosc, iar atunci nu se mai salvează nimic. Un comutator nou se trimite
    doar când e pornit, deci restul setărilor merg și înainte să-l adaugi în reguli. */
 const NEWF = ['featPlaces3d'];
-const known = (o) => { NEWF.forEach((k) => { if (o[k] !== true) delete o[k]; }); return o; };
+const known = (o) => { NEWF.forEach((k) => { if (o[k] !== true) delete o[k]; });
+  /* perioada gratuită se trimite doar când e setată ca numere (epoch millis): nesetată/ștearsă = câmpurile lipsesc
+     din document, deci celelalte setări se salvează și înainte ca regulile Firestore să cunoască freeFrom/freeUntil */
+  ['freeFrom', 'freeUntil'].forEach((k) => { if (!(typeof o[k] === 'number' && isFinite(o[k]) && o[k] > 0)) delete o[k]; });
+  return o; };
 const whyNot = (e) => (e.code === 'permission-denied' && $('fPlaces').checked ? 'în Firebase › Firestore › Rules adaugă featPlaces3d lângă featMannequin3d, apoi încearcă din nou. Până atunci folosește lista de testeri.' : e.code);
 async function write(extra) {
   const next = { ...DEF, ...cfg, ...formVals(), products: PRODUCTS, ...extra, updatedAt: F.serverTimestamp() };
   delete next.note;
   await F.setDoc(cfgRef, known(next));
 }
+/* ---------- perioadă gratuită (config/app: freeFrom / freeUntil, epoch millis) ---------- */
+const FREE_SUGGEST = ['2026-12-28', '2027-01-27']; // doar sugestie precompletată; nu se scrie nimic fără „Salvează perioada”
+let freeDirty = false;
+const freeMs = (v) => { const n = Number(v); return isFinite(n) && n > 0 ? n : null; };
+function fmtDay(ms) { return new Date(ms).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' }); }
+function freeActiveUntil() {
+  const f = freeMs(cfg.freeFrom), u = freeMs(cfg.freeUntil), now = Date.now();
+  return f && u && u >= f && now >= f && now <= u ? u : 0;
+}
+function dateVal(ms) {
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+function renderFree() {
+  const st = $('freeState'); if (!st) return;
+  const f = freeMs(cfg.freeFrom), u = freeMs(cfg.freeUntil), now = Date.now();
+  if (f && u && u >= f) {
+    st.textContent = now < f
+      ? `⏳ Programată: totul gratuit de pe ${fmtDay(f)} până pe ${fmtDay(u)} inclusiv.`
+      : now <= u
+        ? `✅ Activă acum: totul e gratuit până pe ${fmtDay(u)} inclusiv. După aceea revine automat starea de dinainte.`
+        : `⌛ Expirată pe ${fmtDay(u)}. Aplicația a revenit automat la starea de dinainte. Poți seta o perioadă nouă sau o poți șterge.`;
+  } else if (f || u) {
+    st.textContent = '⚠️ Perioada din config e incompletă (lipsește începutul sau sfârșitul), deci nu are efect. Salvează ambele date sau șterge perioada.';
+  } else {
+    st.textContent = 'Nesetată: nu e nicio perioadă gratuită salvată. Datele de mai jos sunt sugestia pentru lansare; nimic nu se scrie până apeși „Salvează perioada”.';
+  }
+  if (!freeDirty) { // nu-ți strica datele pe care le editezi chiar acum
+    $('freeFrom').value = f ? dateVal(f) : FREE_SUGGEST[0];
+    $('freeUntil').value = u ? dateVal(u) : FREE_SUGGEST[1];
+  }
+  $('btnFreeClear').disabled = !(f || u);
+}
+['freeFrom', 'freeUntil'].forEach((id) => $(id).addEventListener('input', () => { freeDirty = true; }));
+const parseDay = (v, end) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3], end ? 23 : 0, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0);
+  return isNaN(d) ? null : d.getTime(); // începutul = 00:00, sfârșitul = 23:59:59.999, ora locală: ultima zi e întreagă inclusă
+};
+async function writeFree(extra) {
+  // ca la comutatoarele de mai jos: restul setărilor rămân cum sunt în cloud, nu cum sunt în formular
+  const keep = Object.fromEntries(CF.map(([, k]) => [k, cfgVals()[k]]));
+  await F.setDoc(cfgRef, known({ ...DEF, ...cfg, ...keep, products: PRODUCTS, ...extra, updatedAt: F.serverTimestamp() }));
+}
+const freeWhyNot = (e) => (e.code === 'permission-denied'
+  ? 'în Firebase › Firestore › Rules adaugă freeFrom și freeUntil (numere) lângă celelalte câmpuri din config/app, apoi încearcă din nou.'
+  : e.code);
+$('btnFreeSave').onclick = async () => {
+  const f = parseDay($('freeFrom').value, false), u = parseDay($('freeUntil').value, true);
+  if (!f || !u) { toast('Alege ambele date: începutul și sfârșitul perioadei gratuite.', true); (!f ? $('freeFrom') : $('freeUntil')).focus(); return; }
+  if (f > u) { toast('Începutul trebuie să fie înaintea sfârșitului (sau în aceeași zi).', true); $('freeUntil').focus(); return; }
+  $('btnFreeSave').disabled = true;
+  try {
+    await writeFree({ freeFrom: f, freeUntil: u });
+    freeDirty = false;
+    toast(`Perioadă gratuită salvată: totul gratuit de pe ${fmtDay(f)} până pe ${fmtDay(u)} inclusiv. Aplicația o aplică la următoarea pornire.`);
+  } catch (e) { toast('Nu am putut salva perioada: ' + freeWhyNot(e), true); }
+  finally { $('btnFreeSave').disabled = false; }
+};
+$('btnFreeClear').onclick = async () => {
+  const okd = await ask({ title: 'Ștergi perioada gratuită?', body: 'Totul gratuit se oprește imediat și revine starea de dinainte (Coming soon / abonamente), la următoarea pornire a aplicației.', ok: 'Șterge perioada', danger: true });
+  if (!okd) return;
+  $('btnFreeClear').disabled = true;
+  try {
+    await writeFree({ freeFrom: null, freeUntil: null }); // known() le scoate din document
+    freeDirty = false;
+    toast('Perioada gratuită a fost ștearsă.');
+  } catch (e) { toast('Nu am putut șterge perioada: ' + freeWhyNot(e), true); }
+  finally { renderFree(); }
+};
 $('btnSave').onclick = async () => {
   const bad = CF.find(([id]) => $(id).type === 'number' && !$(id).checkValidity());
   if (bad) { toast('O valoare e în afara limitelor. Am corectat-o la cea mai apropiată permisă.', true); }

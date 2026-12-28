@@ -49,6 +49,18 @@ function save() {
   if (OPEN) render();
 }
 const toMs = (t) => (t && t.toMillis ? t.toMillis() : 0);
+/* perioada gratuită din admin (config/app: freeFrom / freeUntil, epoch millis): până când e activă, sau 0 */
+const freeUntilMs = () => {
+  const c = state.cfg || {}, now = Date.now();
+  return c.freeFrom && c.freeUntil && c.freeUntil >= c.freeFrom && now >= c.freeFrom && now <= c.freeUntil ? c.freeUntil : 0;
+};
+/* câte zile mai sunt, inclusiv azi, cu singular/plural corect: „încă 1 zi” / „încă 5 zile” */
+const freeLeftText = (until) => {
+  const day = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const n = Math.round((day(until) - day(Date.now())) / 864e5) + 1;
+  return T(n === 1 ? 'încă 1 zi, inclusiv azi' : `încă ${n} zile, inclusiv azi`,
+    n === 1 ? '1 more day, including today' : `${n} more days, including today`);
+};
 
 /* ---------- comutatoarele (config/app) ---------- */
 F.onSnapshot(F.doc(db, 'config/app'), (s) => {
@@ -60,6 +72,8 @@ F.onSnapshot(F.doc(db, 'config/app'), (s) => {
     referralMaxPerUser: d.referralMaxPerUser ?? 2,
     cloudMaxProjects: d.cloudMaxProjects ?? 10,
     cloudMaxMB: d.cloudMaxMB ?? 50,
+    freeFrom: typeof d.freeFrom === 'number' ? d.freeFrom : null,
+    freeUntil: typeof d.freeUntil === 'number' ? d.freeUntil : null,
     featColor2: d.featColor2 === true,
     featManhwa: d.featManhwa === true,
     beta: d.beta && typeof d.beta === 'object' ? d.beta : {},
@@ -372,6 +386,9 @@ function renderPlans() {
     return;
   }
   const D = DETAILS || {};
+  const freeU = freeUntilMs();
+  if (freeU) note(b, T(`🎉 Totul e gratuit până pe ${fmtDate(freeU)} inclusiv (${freeLeftText(freeU)}) — nu ai nevoie de abonament acum.`,
+    `🎉 Everything is free until ${fmtDate(freeU)} inclusive (${freeLeftText(freeU)}) — you don't need a subscription right now.`));
   /* lunar / anual */
   const sw = row(b); sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', T('Perioada', 'Billing period'));
   [['m', T('Lunar', 'Monthly')], ['y', T('Anual · −25%', 'Yearly · −25%')]].forEach(([k, t]) => {
@@ -396,7 +413,7 @@ function renderPlans() {
     FEAT[tier].forEach((f) => ul.appendChild(E('li', null, T(f[0], f[1])))); c.appendChild(ul);
     const active = (tier === 'proplus' ? e.proplus : e.pro) > now;
     if (active) note(c, T('✓ Activ pe contul tău', '✓ Active on your account'));
-    else if (d) row(c).appendChild(B(td ? T('Încearcă gratuit', 'Start free trial') : T('Abonează-te', 'Subscribe'), () => buy(plan), 'pri'));
+    else if (d && !freeU) row(c).appendChild(B(td ? T('Încearcă gratuit', 'Start free trial') : T('Abonează-te', 'Subscribe'), () => buy(plan), 'pri'));
   });
   if (DGS === null) {
     note(b, T('Abonamentele se cumpără din aplicația Trasso instalată din Google Play.', 'Subscriptions are bought in the Trasso app installed from Google Play.'));
@@ -452,7 +469,11 @@ function render() {
   const s1 = sec(state.name || state.email || T('Contul tău', 'Your account'));
   if (state.email) note(s1, state.email);
   const now = Date.now(), e = state.ent || {};
-  if (!cfg.billingEnabled) {
+  const freeU = freeUntilMs();
+  if (freeU) {
+    note(s1, T(`🎉 Totul e gratuit până pe ${fmtDate(freeU)} inclusiv (${freeLeftText(freeU)}) — PRO și PRO+ deblocate pentru toată lumea.`,
+      `🎉 Everything is free until ${fmtDate(freeU)} inclusive (${freeLeftText(freeU)}) — PRO and PRO+ unlocked for everyone.`));
+  } else if (!cfg.billingEnabled) {
     note(s1, T('⭐ Acum PRO și PRO+ sunt gratuite pentru toată lumea.', '⭐ PRO and PRO+ are free for everyone right now.'));
   } else if ((e.proplus || 0) > now) {
     note(s1, T(`⭐ PRO+ activ până pe ${fmtDate(e.proplus)}.`, `⭐ PRO+ active until ${fmtDate(e.proplus)}.`));
@@ -461,7 +482,7 @@ function render() {
   } else {
     note(s1, T('Nu ai un abonament activ.', "You don't have an active subscription."));
   }
-  if (cfg.billingEnabled) {
+  if (cfg.billingEnabled && !freeU) {
     const r1 = row(s1);
     r1.appendChild(B(T('Vezi planurile', 'See plans'), () => { closeAcc(); openPlans('pro'); }, 'pri'));
     r1.appendChild(B(T('Verifică abonamentul', 'Check subscription'), () => restore(true)));
