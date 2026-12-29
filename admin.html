@@ -1115,7 +1115,7 @@ function renderOpens() {
   const f = [];
   if (vers.length) f.push(`Versiuni azi: ${vers.map(([v, c]) => `<b>cod ${esc(v)}</b>: ${nf(c)}`).join(', ')}`);
   if (month && month.opens) {
-    f.push(`Limba, luna asta: <b>română</b> ${nf(month.ro)}, <b>engleză</b> ${nf(month.en)}`);
+    f.push(`Limba, luna asta: <b>română</b> ${nf(month.ro)}, <b>engleză</b> ${nf(month.en)}, <b>spaniolă</b> ${nf(month.es)}, <b>portugheză</b> ${nf(month.pt)}`);
     f.push(`Ecran: <b>tabletă</b> ${nf(month.tablet)}, <b>telefon</b> ${nf(month.phone)}`);
   }
   $('opensFacts').innerHTML = err ? '' : f.map((x) => `<span>${x}</span>`).join('');
@@ -1146,10 +1146,12 @@ function renderSections() {
     return;
   }
   const rows = SECTIONS.map(([k, lab]) => ({ k, lab, sec: 0, ses: 0 }));
+  const langs = { ro: 0, en: 0, es: 0, pt: 0 };
   let opens = 0;
   for (let i = 0; i < SEC_DAYS; i++) {
     const d = S[dKey(roDate(i))] || {};
     opens += Math.max(0, Number(d.opens) || 0);
+    Object.keys(langs).forEach((k) => { langs[k] += Math.max(0, Number(d[k]) || 0); });
     rows.forEach((r) => {
       r.sec += Math.max(0, Number(d['sec_' + r.k]) || 0);
       r.ses += Math.max(0, Number(d['ses_' + r.k]) || 0);
@@ -1157,8 +1159,10 @@ function renderSections() {
   }
   const total = rows.reduce((a, r) => a + r.sec, 0);
   const sessions = rows.reduce((a, r) => a + r.ses, 0);
+  // Datele vechi nu au es/pt (erau numărate ca en): lipsa câmpului înseamnă 0, afișarea rămâne corectă.
+  const langFact = `<span>Limbi, ultimele ${SEC_DAYS === 30 ? '30 de zile' : '7 zile'}: <b>română</b> ${nf(langs.ro)} · <b>engleză</b> ${nf(langs.en)} · <b>spaniolă</b> ${nf(langs.es)} · <b>portugheză</b> ${nf(langs.pt)}</span>`;
   if (!total && !sessions) {
-    facts.innerHTML = '';
+    facts.innerHTML = opens ? langFact : '';
     bars.innerHTML = '<p class="empty">Încă nu sunt date de timp pe secțiuni. Apar după ce versiunea nouă ajunge în Play și regulile Firestore stats acceptă câmpurile sec_*/ses_*.</p>';
     return;
   }
@@ -1168,6 +1172,7 @@ function renderSections() {
     `<span>Timp total, ultimele ${SEC_DAYS === 30 ? '30 de zile' : '7 zile'}: <b>${fmtDur(total)}</b></span>`,
     `<span>Medie pe dispozitiv-zi: <b>${opens ? fmtDur(total / opens) : '–'}</b></span>`,
     `<span>Dispozitive-zile: <b>${nf(opens)}</b></span>`,
+    langFact,
   ].join('');
   bars.innerHTML = rows.map((r) => {
     const pct = total ? r.sec / total * 100 : 0;
