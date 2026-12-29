@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#1b1917">
 <title>Trasso Admin</title>
 <link rel="manifest" href="admin.webmanifest">
@@ -296,6 +297,19 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
 .toast .dot { margin-top: 7px; color: var(--good); }
 .toast.err .dot { color: var(--bad); }
 
+/* ---------- recenzii Google Play ---------- */
+.rev-stats { grid-template-columns: repeat(4, minmax(0,1fr)); }
+@media (max-width: 760px) { .rev-stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.rev-list { display: grid; }
+.rev { padding: 14px 0; display: grid; gap: 6px; }
+.rev + .rev { border-top: 1px solid var(--line-soft); }
+.rev-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.rev-stars { color: var(--beige); letter-spacing: 2px; font-size: 15px; }
+.rev-meta { color: var(--ink-3); font-size: 13px; }
+.rev-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rev-reply { margin: 4px 0 0; padding: 10px 12px; border-left: 3px solid var(--beige); background: var(--paper); border-radius: 0 8px 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.rev-reply b { display: block; font-size: 13px; color: var(--beige); margin-bottom: 2px; }
+
 /* ---------- autentificare ---------- */
 .login-wrap { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
 .login { width: min(400px, 100%); display: grid; gap: 18px; }
@@ -358,7 +372,7 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
     <p class="boot" id="boot" role="status">Se încarcă…</p>
     <div class="panel" id="loginBox" hidden>
       <h2>Conectează-te</h2>
-      <p class="mut">Doar contul de administrator (asahixu02@gmail.com) are acces.</p>
+      <p class="mut">Doar contul de administrator are acces.</p>
       <p class="mut" id="loginErr" role="alert" hidden></p>
       <button class="btn pri wide" id="btnIn">Conectează-te cu Google</button>
     </div>
@@ -372,6 +386,7 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
     <nav class="nav" aria-label="Secțiuni">
       <button data-go="rezumat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="11" height="10" rx="1.5"/><rect x="16" y="3" width="5" height="10" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="12" y="15" width="9" height="6" rx="1.5"/></svg>Rezumat<span class="badge" id="navWatch" hidden></span></button>
       <button data-go="utilizatori"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.6-5.5 6.5-5.5s5.5 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.4 3.6 5.2"/></svg>Utilizatori</button>
+      <button data-go="recenzii"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>Recenzii<span class="badge" id="navRev" hidden></span></button>
       <button data-go="bani"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Bani</button>
       <button data-go="da-pro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg>Dă PRO</button>
       <button data-go="setari"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setări</button>
@@ -493,6 +508,30 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
         <details><summary>Cum citești lista</summary>
           <p class="mut">Planul arată ce are omul când abonamentele sunt pornite: plătit prin Google Play, PRO+ din invitații sau dat de tine. Cât timp sunt oprite, toată lumea are oricum totul gratuit. „Zile strânse” sunt zilele de PRO+ din invitații, care încep să curgă abia când pornești abonamentele. Apasă pe un cont ca să vezi detaliile și să-i dai sau să-i retragi PRO.</p>
         </details>
+      </section>
+
+      <!-- ============ RECENZII GOOGLE PLAY ============ -->
+      <section class="view" id="v-recenzii" data-title="Recenzii" hidden>
+        <div class="panel stats rev-stats">
+          <div class="stat"><span class="lab">Medie</span><span class="v" id="rAvg">–</span><span class="sub" id="rAvgSub"></span></div>
+          <div class="stat"><span class="lab">Recenzii cu text</span><span class="v" id="rTotal">–</span><span class="sub">păstrate în cache</span></div>
+          <div class="stat"><span class="lab">Fără răspuns</span><span class="v" id="rUnans">–</span><span class="sub">merită un răspuns</span></div>
+          <div class="stat"><span class="lab">Actualizat</span><span class="v" id="rUpd" style="font-size:20px;padding-top:8px">–</span><span class="sub">din Google Play</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2>Distribuție pe stele</h2><span class="mut small">doar recenziile cu text păstrate</span></div>
+          <div class="sec-bars" id="rDist"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2>Ultimele recenzii</h2>
+            <span style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn sm" id="btnRevRefresh" type="button">Actualizează din Google Play</button>
+              <a class="btn sm" href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/user-feedback/reviews" target="_blank" rel="noopener noreferrer">Deschide în Play Console</a>
+            </span>
+          </div>
+          <p class="mut small" id="rNote"></p>
+          <div class="rev-list" id="rList"></div>
+        </div>
       </section>
 
       <!-- ============ BANI ============ -->
@@ -672,25 +711,25 @@ dialog.ask { width: min(440px, calc(100vw - 32px)); border-radius: 14px; }
           <h2>Link-uri</h2>
           <div class="lgroup"><h3>Google Play</h3>
             <div class="links">
-              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/app-dashboard" target="_blank" rel="noopener">Play Console<span>Panoul aplicației</span></a>
-              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/publishing" target="_blank" rel="noopener">Publishing overview<span>Ce e în verificare</span></a>
-              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/subscriptions" target="_blank" rel="noopener">Abonamente<span>Prețuri, oferte, perioada gratuită</span></a>
-              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/download-reports/financial" target="_blank" rel="noopener">Rapoarte financiare<span>Încasările reale</span></a>
-              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/statistics" target="_blank" rel="noopener">Statistici<span>Instalări și dezinstalări</span></a>
-              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/user-feedback/reviews" target="_blank" rel="noopener">Recenzii<span>Ce spun utilizatorii</span></a>
+              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/app-dashboard" target="_blank" rel="noopener noreferrer">Play Console<span>Panoul aplicației</span></a>
+              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/publishing" target="_blank" rel="noopener noreferrer">Publishing overview<span>Ce e în verificare</span></a>
+              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/subscriptions" target="_blank" rel="noopener noreferrer">Abonamente<span>Prețuri, oferte, perioada gratuită</span></a>
+              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/download-reports/financial" target="_blank" rel="noopener noreferrer">Rapoarte financiare<span>Încasările reale</span></a>
+              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/statistics" target="_blank" rel="noopener noreferrer">Statistici<span>Instalări și dezinstalări</span></a>
+              <a href="https://play.google.com/console/u/1/developers/7296338038987731403/app/4975894766194793406/user-feedback/reviews" target="_blank" rel="noopener noreferrer">Recenzii<span>Ce spun utilizatorii</span></a>
             </div>
           </div>
           <div class="lgroup"><h3>Server</h3>
             <div class="links">
-              <a href="https://console.firebase.google.com/u/1/project/trasso-sub/usage" target="_blank" rel="noopener">Firebase<span>Citiri, scrieri, stocare</span></a>
-              <a href="https://console.cloud.google.com/billing?authuser=1&amp;project=trasso-sub" target="_blank" rel="noopener">Google Cloud Billing<span>Cât costă serverul</span></a>
-              <a href="https://console.firebase.google.com/u/1/project/trasso-sub/authentication/users" target="_blank" rel="noopener">Conturi Firebase<span>Lista de autentificare</span></a>
+              <a href="https://console.firebase.google.com/u/1/project/trasso-sub/usage" target="_blank" rel="noopener noreferrer">Firebase<span>Citiri, scrieri, stocare</span></a>
+              <a href="https://console.cloud.google.com/billing?authuser=1&amp;project=trasso-sub" target="_blank" rel="noopener noreferrer">Google Cloud Billing<span>Cât costă serverul</span></a>
+              <a href="https://console.firebase.google.com/u/1/project/trasso-sub/authentication/users" target="_blank" rel="noopener noreferrer">Conturi Firebase<span>Lista de autentificare</span></a>
             </div>
           </div>
           <div class="lgroup"><h3>Trasso</h3>
             <div class="links">
-              <a href="./" target="_blank" rel="noopener">Aplicația<span>Deschide Trasso</span></a>
-              <a href="./?planuri" target="_blank" rel="noopener">Ecranul cu planuri<span>Cum îl văd utilizatorii</span></a>
+              <a href="./" target="_blank" rel="noopener noreferrer">Aplicația<span>Deschide Trasso</span></a>
+              <a href="./?planuri" target="_blank" rel="noopener noreferrer">Ecranul cu planuri<span>Cum îl văd utilizatorii</span></a>
             </div>
           </div>
         </div>
@@ -741,6 +780,8 @@ const app = initializeApp({
   appId: '1:1068653973101:web:98bb92fd2179b2d9367964',
 });
 const auth = A.getAuth(app);
+// sesiunea de admin trăiește doar cât tab-ul/browserul e deschis, nu permanent pe dispozitiv
+A.setPersistence(auth, A.browserSessionPersistence).catch(() => {});
 const db = F.getFirestore(app);
 const fns = FN.getFunctions(app, 'europe-west1');
 const ADMINS = ['asahixu02@gmail.com'];
@@ -765,7 +806,7 @@ const ago = (n) => {
   const d = Math.floor((Date.now() - n) / DAY);
   return d <= 0 ? 'azi' : d === 1 ? 'ieri' : `acum ${d} zile`;
 };
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tierName = (t) => (t === 'pro' ? 'PRO' : 'PRO+');
 // 1 zi, 5 zile, 30 de zile, 101 zile, 120 de zile
 const zile = (n) => (n === 1 ? '1 zi' : `${n} ${(n % 100 === 0 || n % 100 >= 20) ? 'de ' : ''}zile`);
@@ -795,7 +836,7 @@ function ask({ title, body, ok, danger = false, check = '' }) {
 }
 
 /* ---------- navigare (cu #adresă, merge și butonul Înapoi) ---------- */
-const VIEWS = ['rezumat', 'utilizatori', 'bani', 'da-pro', 'setari'];
+const VIEWS = ['rezumat', 'utilizatori', 'recenzii', 'bani', 'da-pro', 'setari'];
 function go(id, push = true) {
   if (!VIEWS.includes(id)) id = 'rezumat';
   VIEWS.forEach((v) => { $('v-' + v).hidden = v !== id; });
@@ -831,7 +872,7 @@ $$('[data-m]').forEach((i) => {
 const PRICE = (pid) => ({ trasso_pro_monthly: M.p_pro_m, trasso_pro_yearly: M.p_pro_y / 12, trasso_proplus_monthly: M.p_plus_m, trasso_proplus_yearly: M.p_plus_y / 12 }[pid] || 0);
 
 /* ---------- date ---------- */
-let USERS = [], REFS = [];
+let USERS = [], REFS = [], REVIEWS = null;
 function classify(d) {
   const now = Date.now();
   const e = d.ent || {}, p = d.playEnt || {}, b = d.bonusEnt || {};
@@ -875,19 +916,24 @@ async function load() {
   $('btnReload').disabled = true;
   $('upd').textContent = 'Se încarcă datele…';
   try {
-    const [us, rs, st] = await Promise.all([
+    const [us, rs, st, rv] = await Promise.all([
       F.getDocs(F.collection(db, 'users')),
       F.getDocs(F.collection(db, 'referrals')).catch(() => ({ docs: [] })),
       F.getDocs(F.collection(db, 'stats')).then((s) => {
         const o = {}; s.docs.forEach((d) => { o[d.id] = d.data(); }); return o;
       }).catch((e) => ({ __err: e.code || e.message || 'eroare' })),
+      F.getDoc(F.doc(db, 'admin', 'playReviews'))
+        .then((d) => (d.exists() ? d.data() : { __missing: true }))
+        .catch((e) => ({ __err: e.code || e.message || 'eroare' })),
     ]);
     USERS = us.docs.map((d) => classify({ ...d.data(), __id: d.id }));
     REFS = rs.docs.map((d) => ({ ...d.data(), created: ms(d.get('createdAt')) }));
     STATS = st;
+    REVIEWS = rv;
     $('upd').textContent = 'Actualizat la ' + new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
     $('emails').innerHTML = USERS.filter((u) => u.email).map((u) => `<option value="${esc(u.email)}">${esc(u.name)}</option>`).join('');
     renderAll();
+    renderReviews();
     renderTesters();
     if (openId) openUser(openId);
   } catch (e) {
@@ -1006,7 +1052,7 @@ function renderSubs(m) {
       ['Venit net per plătitor', leiR(arpu)],
     ]],
   ];
-  $('subsGrid').innerHTML = groups.map(([h, rows]) => `<div class="bgroup"><h3>${h}</h3>${rows.map(([t, v, k]) => `<div class="brow ${k && v ? k : ''}"><span>${t}</span><b>${v}</b></div>`).join('')}</div>`).join('');
+  $('subsGrid').innerHTML = groups.map(([h, rows]) => `<div class="bgroup"><h3>${esc(h)}</h3>${rows.map(([t, v, k]) => `<div class="brow ${k && v ? k : ''}"><span>${esc(t)}</span><b>${esc(v)}</b></div>`).join('')}</div>`).join('');
 }
 function renderBilling() {
   const on = cfg.billingEnabled === true;
@@ -1179,7 +1225,7 @@ function renderSections() {
     const pctTxt = (pct && pct < 10 ? pct.toFixed(1).replace('.', ',') : Math.round(pct)) + '%';
     const w = r.sec ? Math.max(1.5, r.sec / max * 100) : 0;
     const avg = r.ses ? '~' + fmtDur(r.sec / r.ses) + ' / sesiune' : '– / sesiune';
-    return `<div class="sec-row"><span class="sec-lab">${r.lab}</span>`
+    return `<div class="sec-row"><span class="sec-lab">${esc(r.lab)}</span>`
       + `<span class="sec-track"><i style="width:${w.toFixed(1)}%"></i></span>`
       + `<span class="sec-num"><b>${fmtDur(r.sec)}</b> <span class="pct">${pctTxt}</span>`
       + `<small>${nf(r.ses)} ${r.ses === 1 ? 'sesiune' : 'sesiuni'} · ${avg}</small></span></div>`;
@@ -1192,6 +1238,68 @@ $$('#secRange button').forEach((b) => {
     renderSections();
   };
 });
+
+/* ---------- recenzii Google Play (cache Firestore admin/playReviews) ----------
+   Pagina e statică, deci niciun secret Play nu stă aici: o funcție admin-only
+   (adminRefreshPlayReviews, zilnic + la buton) cheamă Play Developer API și scrie
+   documentul cache; aici doar îl citim. Textul recenziilor e scris de străini:
+   tot ce vine din document trece prin esc(), fără linkuri clicabile din text. */
+const stars = (n) => { const r = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return '★'.repeat(r) + '☆'.repeat(5 - r); };
+function renderReviews() {
+  const list = $('rList'); if (!list) return;
+  const R = REVIEWS || {};
+  const revs = Array.isArray(R.reviews) ? R.reviews.filter((r) => r && typeof r === 'object') : [];
+  const total = revs.length;
+  const dist = [5, 4, 3, 2, 1].map((s) => revs.filter((r) => Math.round(Number(r.rating) || 0) === s).length);
+  const avg = total ? revs.reduce((a, r) => a + (Number(r.rating) || 0), 0) / total : 0;
+  const unans = revs.filter((r) => !(r.reply && r.reply.text)).length;
+  $('rAvg').textContent = total ? avg.toLocaleString('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '–';
+  $('rAvgSub').textContent = total ? stars(avg) : '';
+  $('rTotal').textContent = total;
+  $('rUnans').textContent = total ? unans : '–';
+  const upd = ms(R.updatedAt);
+  $('rUpd').textContent = upd ? new Date(upd).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }) : '–';
+  const nb = $('navRev');
+  nb.hidden = !unans; nb.textContent = unans;
+  const max = Math.max(1, ...dist);
+  $('rDist').innerHTML = dist.map((c, i) => {
+    const s = 5 - i, pct = total ? Math.round(c / total * 100) : 0;
+    return `<div class="sec-row"><span class="sec-lab">${s} ${s === 1 ? 'stea' : 'stele'}</span>`
+      + `<span class="sec-track"><i style="width:${c ? Math.max(1.5, c / max * 100).toFixed(1) : 0}%"></i></span>`
+      + `<span class="sec-num"><b>${c}</b> <span class="pct">${pct}%</span></span></div>`;
+  }).join('');
+  $('rNote').textContent = R.__err
+    ? (/permission/i.test(R.__err)
+      ? 'Firestore nu lasă încă panoul să citească recenziile: trebuie publicate regulile pentru documentul admin/playReviews (draftul e pregătit, se publică cu aprobarea ta).'
+      : 'Recenziile nu s-au încărcat: ' + R.__err)
+    : R.__missing
+      ? 'Sincronizarea cu Google Play nu a rulat încă: după ce funcția adminRefreshPlayReviews e publicată (cu contul de serviciu Play), apasă „Actualizează din Google Play”. Până atunci, recenziile se văd direct în Play Console.'
+      : 'Google Play dă prin API doar recenziile cu text din ultimele ~7 zile, deci funcția le adună zilnic în cache, ca să nu se piardă. Notele fără text nu apar aici; media e din recenziile cu text păstrate.';
+  list.innerHTML = total ? revs.slice(0, 50).map((r) => {
+    const when = ms(r.date) || (Number(r.date) || 0);
+    const meta = [when ? fdate(when) : '', r.version ? 'versiunea ' + r.version : '', r.language || ''].filter(Boolean).join(' · ');
+    const reply = r.reply && r.reply.text
+      ? `<p class="rev-reply"><b>Răspunsul tău${ms(r.reply.date) || Number(r.reply.date) ? ' · ' + esc(fdate(ms(r.reply.date) || Number(r.reply.date))) : ''}</b>${esc(r.reply.text)}</p>` : '';
+    return `<article class="rev"><div class="rev-h"><span class="rev-stars" aria-label="${esc(Math.round(Number(r.rating) || 0))} din 5 stele">${stars(r.rating)}</span>`
+      + `<b>${esc(r.author || 'Utilizator Google Play')}</b><span class="rev-meta">${esc(meta)}</span></div>`
+      + `<p class="rev-text">${esc(r.text || '')}</p>${reply}</article>`;
+  }).join('')
+    : '<p class="empty">Încă nicio recenzie. Când apare prima, o vezi aici, cu stele, text și versiunea aplicației.</p>';
+}
+$('btnRevRefresh').onclick = async () => {
+  const b = $('btnRevRefresh');
+  b.disabled = true;
+  try {
+    const r = await FN.httpsCallable(fns, 'adminRefreshPlayReviews')({});
+    toast(`Recenzii actualizate: ${r.data.total} în cache, ${r.data.fetched} primite acum de la Google Play.`);
+    load();
+  } catch (e) {
+    const k = (e && e.message) || '';
+    toast(k === 'not-admin' ? 'Doar contul de admin poate face asta.'
+      : e.code === 'functions/not-found' ? 'Funcția adminRefreshPlayReviews nu e încă publicată (vezi raportul de securitate, pașii pentru recenzii).'
+      : 'Nu am putut actualiza recenziile: ' + (k || e.code), true);
+  } finally { b.disabled = false; }
+};
 
 /* ---------- lista de utilizatori ---------- */
 let FILTER = 'all', PAGE = 60, shown = 60;
@@ -1264,7 +1372,8 @@ $('btnCsv').onclick = () => {
   const rows = [['email', 'nume', 'plan', 'sursa', 'abonament_play', 'valabil_pana', 'ultima_activitate', 'cont_creat', 'a_invitat', 'zile_stranse']];
   const iso = (n) => (n ? new Date(n).toISOString().slice(0, 10) : '');
   filtered().forEach((u) => rows.push([u.email, u.name, u.plan, u.source, u.pid, u.until >= FOREVER ? 'permanent' : iso(u.until), iso(u.seen), iso(u.created), u.invited, u.bonusDays]));
-  const csv = '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const cell = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
+  const csv = '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `trasso-utilizatori-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -1407,11 +1516,11 @@ function openUser(id) {
   $('shBody').innerHTML = `
     <div class="tags" style="display:flex;gap:6px;flex-wrap:wrap">${tagsFor(u)}</div>
     ${u.watch ? `<div class="match" style="border-style:solid;color:var(--${u.watch.k === 'bad' ? 'bad' : 'amber'})">${esc(u.watch.t)}</div>` : ''}
-    <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     <div class="box"><h3>Dă sau retrage PRO</h3><div class="stack" id="shGrant"></div><p class="result mut" id="shMsg" role="status"></p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn sm" id="shCopy">Copiază emailul</button>
-      <a class="btn sm" href="https://console.firebase.google.com/u/1/project/trasso-sub/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(u.id)}" target="_blank" rel="noopener">Deschide în Firestore</a>
+      <a class="btn sm" href="https://console.firebase.google.com/u/1/project/trasso-sub/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(u.id)}" target="_blank" rel="noopener noreferrer">Deschide în Firestore</a>
       <button class="btn sm danger" id="shDel">Șterge contul</button>
     </div>
     <p class="result" id="shDelMsg" role="status"></p>`;
@@ -1436,10 +1545,10 @@ function renderMoney(m) {
     ['Alte costuri fixe', -M.other, 'sub'],
     ['Profit înainte de taxele PFA', m.profit, 'total'],
   ];
-  $('moneyTbl').innerHTML = rows.map(([t, v, k]) => `<div class="l ${k}"><span>${t}</span><b class="${k === 'total' ? (v >= 0 ? 'pos' : 'neg') : ''}">${v < 0 ? '−' : ''}${lei(Math.abs(v))}</b></div>`).join('');
+  $('moneyTbl').innerHTML = rows.map(([t, v, k]) => `<div class="l ${k}"><span>${esc(t)}</span><b class="${k === 'total' ? (v >= 0 ? 'pos' : 'neg') : ''}">${v < 0 ? '−' : ''}${lei(Math.abs(v))}</b></div>`).join('');
   $('planTbl').innerHTML = Object.keys(PNAME).map((pid) => {
     const n = m.byPid[pid] || 0;
-    return `<div class="p"><span>${PNAME[pid]}</span><b>${n} ${n === 1 ? 'abonat' : 'abonați'}</b><span class="r">${lei(n * PRICE(pid))} pe lună</span></div>`;
+    return `<div class="p"><span>${esc(PNAME[pid])}</span><b>${n} ${n === 1 ? 'abonat' : 'abonați'}</b><span class="r">${lei(n * PRICE(pid))} pe lună</span></div>`;
   }).join('');
   const trial = USERS.filter((u) => u.source === 'paid' && /TRIAL|FREE/i.test(u.playState)).length;
   $('trialNote').textContent = trial ? `Dintre ei, ${trial} sunt încă în perioada gratuită.` : '';
@@ -1597,6 +1706,8 @@ $('btnFreeSave').onclick = async () => {
   const f = parseDay($('freeFrom').value, false), u = parseDay($('freeUntil').value, true);
   if (!f || !u) { toast('Alege ambele date: începutul și sfârșitul perioadei gratuite.', true); (!f ? $('freeFrom') : $('freeUntil')).focus(); return; }
   if (f > u) { toast('Începutul trebuie să fie înaintea sfârșitului (sau în aceeași zi).', true); $('freeUntil').focus(); return; }
+  const okd = await ask({ title: 'Salvezi perioada gratuită?', body: `PRO și PRO+ devin gratuite pentru toți de pe ${fmtDay(f)} până pe ${fmtDay(u)} inclusiv (dacă abonamentele sunt pornite, ele câștigă).`, ok: 'Salvează perioada' });
+  if (!okd) return;
   $('btnFreeSave').disabled = true;
   try {
     await writeFree({ freeFrom: f, freeUntil: u });
@@ -1617,6 +1728,8 @@ $('btnFreeClear').onclick = async () => {
   finally { renderFree(); }
 };
 $('btnSave').onclick = async () => {
+  const okd = await ask({ title: 'Salvezi setările?', body: 'Schimbările (invitații, salvare în cloud, funcții noi) ajung la toți utilizatorii la următoarea deschidere a aplicației.', ok: 'Salvează setările' });
+  if (!okd) return;
   const bad = CF.find(([id]) => $(id).type === 'number' && !$(id).checkValidity());
   if (bad) { toast('O valoare e în afara limitelor. Am corectat-o la cea mai apropiată permisă.', true); }
   $('btnSave').disabled = true;
@@ -1658,8 +1771,16 @@ $('btnIn').onclick = () => A.signInWithPopup(auth, new A.GoogleAuthProvider()).c
 });
 $$('[data-out]').forEach((b) => { b.onclick = () => A.signOut(auth); });
 
-let unsub = null;
+let unsub = null, idleTimer = null;
+const IDLE_MS = 30 * 60 * 1000; // deconectare automată după 30 de minute fără activitate
+function armIdle() {
+  clearTimeout(idleTimer);
+  if (!auth.currentUser) return;
+  idleTimer = setTimeout(() => { toast('Te-am deconectat după 30 de minute fără activitate.'); A.signOut(auth); }, IDLE_MS);
+}
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, armIdle, { passive: true }));
 A.onAuthStateChanged(auth, async (u) => {
+  armIdle();
   if (unsub) { unsub(); unsub = null; }
   const isAdmin = !!(u && u.emailVerified && ADMINS.includes(u.email));
   $('login').hidden = isAdmin;
