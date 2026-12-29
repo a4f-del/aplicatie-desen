@@ -107,3 +107,114 @@ exports.adminDeleteUser = onCall({ region: 'europe-west1', maxInstances: 2, time
   await db.collection('adminLog').add({ action: 'delete-user', uid, by: t.email, at: FieldValue.serverTimestamp(), done });
   return { ok: true, uid, ...done, referrals: n };
 });
+
+/* „Recenzii Google Play” din admin.html.
+   Pagina admin e statică, deci cheia Play NU stă în pagină: funcția asta (doar admin,
+   plus o rulare zilnică programată) cheamă Google Play Developer API cu un cont de
+   serviciu ținut în Secret Manager (PLAY_SERVICE_ACCOUNT_JSON = JSON-ul cheii contului
+   de serviciu, creat de George) și scrie cache-ul Firestore admin/playReviews, pe care
+   panoul îl citește (citire doar admin, prin reguli).
+   Limita API-ului: reviews.list dă doar recenziile CU TEXT din ultimele ~7 zile, deci
+   rularea zilnică le adună în cache fără să piardă din ele; notele fără text nu vin
+   prin API. Păstrăm ultimele 200 de recenzii cu text. */
+const crypto = require('crypto');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { defineSecret } = require('firebase-functions/params');
+
+const PLAY_SA = defineSecret('PLAY_SERVICE_ACCOUNT_JSON');
+const PLAY_PACKAGE = 'io.github.a4fdel.trasso';
+const REVIEWS_DOC = 'admin/playReviews';
+const REVIEWS_KEEP = 200;
+
+const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function playAccessToken() {
+  let sa;
+  try { sa = JSON.parse(PLAY_SA.value()); } catch (e) { throw new HttpsError('failed-precondition', 'play-secret-missing'); }
+  if (!sa.client_email || !sa.private_key) throw new HttpsError('failed-precondition', 'play-secret-missing');
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const body = b64url(JSON.stringify({
+    iss: sa.client_email,
+    scope: 'https://www.googleapis.com/auth/androidpublisher',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now, exp: now + 3600,
+  }));
+  const sig = crypto.createSign('RSA-SHA256').update(`${head}.${body}`).sign(sa.private_key);
+  const jwt = `${head}.${body}.${b64url(sig)}`;
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }),
+  });
+  if (!r.ok) throw new HttpsError('internal', 'play-auth-failed');
+  const j = await r.json();
+  if (!j.access_token) throw new HttpsError('internal', 'play-auth-failed');
+  return j.access_token;
+}
+
+async function fetchPlayReviews(token) {
+  const out = [];
+  let pageToken = '';
+  for (let page = 0; page < 5; page++) {
+    const u = new URL(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/reviews`);
+    u.searchParams.set('maxResults', '100');
+    if (pageToken) u.searchParams.set('token', pageToken);
+    const r = await fetch(u, { headers: { authorization: `Bearer ${token}` } });
+    if (!r.ok) throw new HttpsError('internal', `play-api-${r.status}`);
+    const j = await r.json();
+    (j.reviews || []).forEach((rev) => {
+      const comments = rev.comments || [];
+      const uc = (comments.find((c) => c.userComment) || {}).userComment || {};
+      const dc = (comments.find((c) => c.developerComment) || {}).developerComment || null;
+      const sec = (t) => (t && t.seconds ? Number(t.seconds) * 1000 : 0);
+      out.push({
+        id: String(rev.reviewId || ''),
+        author: String(rev.authorName || '').slice(0, 200),
+        rating: Math.max(0, Math.min(5, Number(uc.starRating) || 0)),
+        text: String(uc.text || '').slice(0, 5000),
+        date: sec(uc.lastModified),
+        version: String(uc.appVersionName || '').slice(0, 50),
+        language: String(uc.reviewerLanguage || '').slice(0, 20),
+        reply: dc ? { text: String(dc.text || '').slice(0, 5000), date: sec(dc.lastModified) } : null,
+      });
+    });
+    pageToken = (j.tokenPagination && j.tokenPagination.nextPageToken) || '';
+    if (!pageToken) break;
+  }
+  return out.filter((r) => r.id);
+}
+
+async function refreshPlayReviews() {
+  const token = await playAccessToken();
+  const fetched = await fetchPlayReviews(token);
+  const ref = db.doc(REVIEWS_DOC);
+  const snap = await ref.get();
+  const byId = new Map();
+  ((snap.exists && snap.get('reviews')) || []).forEach((r) => { if (r && r.id) byId.set(r.id, r); });
+  fetched.forEach((r) => byId.set(r.id, r)); // varianta proaspătă câștigă (text/răspuns actualizat)
+  const reviews = [...byId.values()].sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, REVIEWS_KEEP);
+  await ref.set({
+    reviews,
+    total: reviews.length,
+    fetched: fetched.length,
+    updatedAt: FieldValue.serverTimestamp(),
+    source: 'google-play-developer-api',
+  });
+  return { ok: true, fetched: fetched.length, total: reviews.length };
+}
+
+exports.adminRefreshPlayReviews = onCall(
+  { region: 'europe-west1', maxInstances: 1, timeoutSeconds: 120, secrets: [PLAY_SA] },
+  async (req) => {
+    const t = req.auth && req.auth.token;
+    if (!t || t.email_verified !== true || !ADMINS.includes(t.email)) throw new HttpsError('permission-denied', 'not-admin');
+    return refreshPlayReviews();
+  },
+);
+
+// zilnic, ca recenziile cu text să nu iasă din fereastra de ~7 zile a API-ului înainte să fie adunate
+exports.playReviewsDaily = onSchedule(
+  { region: 'europe-west1', schedule: 'every day 06:00', timeZone: 'Europe/Bucharest', maxInstances: 1, timeoutSeconds: 120, secrets: [PLAY_SA] },
+  async () => { await refreshPlayReviews(); },
+);
